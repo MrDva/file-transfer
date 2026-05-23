@@ -30,6 +30,22 @@ The system SHALL display file details (name, size, last modified date, type) for
 - **WHEN** user browses a directory that contains subdirectories
 - **THEN** each subdirectory SHALL be displayed with a folder icon and its name
 
+#### Scenario: File entry shows import action button
+- **WHEN** user browses a directory on a USB device and sees a file entry
+- **THEN** each file SHALL have an "Import" button that triggers the import operation
+- **NOTE:** "Import" means copying the file from the USB device to the server's uploads directory, not downloading to the local browser
+
+### Requirement: USB device list shows device type badge
+The system SHALL display a type badge for each detected USB device to indicate its protocol.
+
+#### Scenario: Display device type badge
+- **WHEN** the system detects USB devices and displays them in the device list
+- **THEN** each device SHALL show a type badge indicating its protocol:
+  - "📱 MTP" for Android devices
+  - "🍎 AFC (Apple)" for Apple devices (iPhone/iPad)
+  - "💾 存储" for USB storage devices
+  - "📷 相机" for camera devices
+
 ### Requirement: USB file browser supports path navigation
 The system SHALL support path-based navigation, allowing users to navigate to specific directories by path.
 

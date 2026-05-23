@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USB 文件传输</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .device-card {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .device-card:hover {
+            border-color: #0d6efd;
+            background-color: #f0f7ff;
+        }
+        .device-card.selected {
+            border-color: #0d6efd;
+            background-color: #e7f1ff;
+        }
+        .file-icon {
+            font-size: 1.5rem;
+            margin-right: 8px;
+        }
+        .breadcrumb-item a {
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .breadcrumb-item a:hover {
+            text-decoration: underline;
+        }
+        .progress {
+            height: 25px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        .empty-state p {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+        .badge-usb {
+            background-color: #6f42c1;
+            color: white;
+        }
+        .badge-bluetooth {
+            background-color: #0d6efd;
+            color: white;
+        }
+        .badge-web {
+            background-color: #198754;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <header class="pb-3 mb-4 border-bottom">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <h1 class="display-6">🔌 USB 文件传输</h1>
+                    <p class="text-muted mb-0">通过 USB 连接线传输文件，高速稳定</p>
+                </div>
+                <div>
+                    <a href="/" class="btn btn-outline-secondary btn-lg me-2">🏠 首页</a>
+                </div>
+            </div>
+        </header>
+
+        <!-- USB 功能未启用提示 -->
+        <div th:if="${!usbEnabled}" class="alert alert-warning" role="alert">
+            <h5>⚠️ USB 功能不可用</h5>
+            <p class="mb-0">USB 功能未启用或系统缺少必要工具（lsusb、mount）。请检查配置或安装相关工具。</p>
+        </div>
+
+        <div th:if="${usbEnabled}">
+            <!-- 设备列表区域 -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">💻 USB 设备列表</h5>
+                    <button class="btn btn-primary btn-sm" id="scanBtn">🔄 扫描设备</button>
+                </div>
+                <div class="card-body">
+                    <div id="deviceList" class="row">
+                        <div class="col-12 empty-state">
+                            <p>🔍</p>
+                            <p>点击"扫描设备"按钮检测已连接的 USB 设备</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文件浏览区域 -->
+            <div class="card mb-4" id="fileBrowserCard" style="display:none;">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">📂 文件浏览器 - <span id="deviceNameLabel"></span></h5>
+                    <div>
+                        <button class="btn btn-outline-secondary btn-sm" id="goUpBtn">⬆ 上级目录</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb" id="breadcrumbNav">
+                            <li class="breadcrumb-item"><a data-path="">根目录</a></li>
+                        </ol>
+                    </nav>
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="fileTable">
+                            <thead>
+                                <tr>
+                                    <th>名称</th>
+                                    <th>大小</th>
+                                    <th>修改时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fileListBody">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="fileEmptyState" class="empty-state" style="display:none;">
+                        <p>📭</p>
+                        <p>此目录为空</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 服务器文件列表（导出到 USB） -->
+            <div class="card mb-4" id="serverFilesCard" style="display:none;">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">📋 服务器文件列表</h5>
+                    <span class="text-muted small">选择文件导出到 USB 设备</span>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="serverFileTable">
+                            <thead>
+                                <tr>
+                                    <th>文件名</th>
+                                    <th>大小</th>
+                                    <th>上传时间</th>
+                                    <th>来源</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="serverFileListBody">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="serverFileEmptyState" class="empty-state" style="display:none;">
+                        <p>📭</p>
+                        <p>服务器上暂无文件，请先上传或从 USB 导入</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 传输进度区域 -->
+            <div class="card" id="transferCard" style="display:none;">
+                <div class="card-header">
+                    <h5 class="mb-0">📊 传输进度</h5>
+                </div>
+                <div class="card-body">
+                    <div id="transferProgress">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span id="transferFileName"></span>
+                            <span id="transferPercent">0%</span>
+                        </div>
+                        <div class="progress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                 id="transferProgressBar"
+                                 role="progressbar"
+                                 style="width: 0%"></div>
+                        </div>
+                        <div class="mt-2">
+                            <button class="btn btn-danger btn-sm" id="cancelTransferBtn">取消传输</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-4 text-center text-muted">
+            <small>File Transfer v1.0 · USB 连线传输</small>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedDeviceId = null;
+        let currentPath = '';
+        let currentTaskId = null;
+
+        // 格式化文件大小
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const k = 1024;
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + units[i];
+        }
+
+        // 格式化时间
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleString('zh-CN');
+        }
+
+        // 获取来源徽章
+        function getSourceBadge(source) {
+            if (source === 'USB') return '<span class="badge badge-usb">USB</span>';
+            if (source === 'BLUETOOTH') return '<span class="badge badge-bluetooth">蓝牙</span>';
+            return '<span class="badge badge-web">Web</span>';
+        }
+
+        // 重置传输卡片
+        function resetTransferCard() {
+            document.getElementById('transferCard').style.display = 'none';
+            currentTaskId = null;
+            document.getElementById('transferProgress').innerHTML = `
+                <div class="d-flex justify-content-between mb-1">
+                    <span id="transferFileName"></span>
+                    <span id="transferPercent">0%</span>
+                </div>
+                <div class="progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated"
+                         id="transferProgressBar"
+                         role="progressbar"
+                         style="width: 0%"></div>
+                </div>
+                <div class="mt-2">
+                    <button class="btn btn-danger btn-sm" id="cancelTransferBtn">取消传输</button>
+                </div>
+            `;
+        }
+
+        // 轮询传输进度
+        function pollTransferProgress(taskId, onComplete) {
+            const pollInterval = setInterval(() => {
+                fetch(`/api/usb/status/${taskId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success === false) {
+                            clearInterval(pollInterval);
+                            return;
+                        }
+                        const progress = data.progress || 0;
+                        document.getElementById('transferProgressBar').style.width = progress + '%';
+                        document.getElementById('transferPercent').textContent = progress + '%';
+
+                        if (data.status === 'done') {
+                            clearInterval(pollInterval);
+                            onComplete(true, null);
+                        } else if (data.status === 'cancelled') {
+                            clearInterval(pollInterval);
+                            onComplete(false, '传输已取消');
+                        } else if (data.status === 'error') {
+                            clearInterval(pollInterval);
+                            onComplete(false, data.errorMessage || '传输失败');
+                        }
+                    })
+                    .catch(() => {});
+            }, 500);
+            return pollInterval;
+        }
+
+        // 扫描 USB 设备
+        document.getElementById('scanBtn').addEventListener('click', function() {
+            const deviceList = document.getElementById('deviceList');
+            deviceList.innerHTML = '<div class="col-12 text-center py-3"><div class="spinner-border" role="status"></div><p class="mt-2">正在扫描...</p></div>';
+
+            fetch('/api/usb/devices/scan', { method: 'POST' })
+                .then(response => response.json())
+                .then(devices => {
+                    if (devices.length === 0) {
+                        deviceList.innerHTML = '<div class="col-12 empty-state"><p>🔌</p><p>未检测到 USB 设备</p></div>';
+                        return;
+                    }
+                    deviceList.innerHTML = '';
+                    devices.forEach(device => {
+                        const totalSpace = device.totalSpace ? formatSize(device.totalSpace) : '未知';
+                        const availableSpace = device.availableSpace ? formatSize(device.availableSpace) : '未知';
+                        let typeBadge = '💾 存储';
+                        if (device.deviceType === 'MTP') typeBadge = '📱 MTP';
+                        else if (device.deviceType === 'AFC') typeBadge = '🍎 AFC (Apple)';
+                        else if (device.deviceType === 'GPHOTO') typeBadge = '📷 相机';
+                        const col = document.createElement('div');
+                        col.className = 'col-md-6 mb-3';
+                        col.innerHTML = `
+                            <div class="card device-card ${selectedDeviceId === device.id ? 'selected' : ''}"
+                                 data-device-id="${device.id}"
+                                 data-mount-point="${device.mountPoint}">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between">
+                                        <h6 class="card-title">${device.name}</h6>
+                                        <span class="badge bg-info">${typeBadge}</span>
+                                    </div>
+                                    <p class="card-text small text-muted mb-1">
+                                        挂载点: ${device.mountPoint}
+                                    </p>
+                                    <p class="card-text small text-muted mb-0">
+                                        总空间: ${totalSpace} · 可用: ${availableSpace}
+                                    </p>
+                                </div>
+                            </div>
+                        `;
+                        deviceList.appendChild(col);
+
+                        col.querySelector('.device-card').addEventListener('click', function() {
+                            document.querySelectorAll('.device-card').forEach(c => c.classList.remove('selected'));
+                            this.classList.add('selected');
+                            selectedDeviceId = this.dataset.deviceId;
+                            currentPath = '';
+                            browseFiles(selectedDeviceId, '');
+                            setTimeout(loadServerFiles, 100);
+                        });
+                    });
+                })
+                .catch(error => {
+                    deviceList.innerHTML = `<div class="col-12 empty-state"><p>❌</p><p>扫描失败: ${error.message}</p></div>`;
+                });
+        });
+
+        // 浏览文件
+        function browseFiles(deviceId, path) {
+            const fileBrowserCard = document.getElementById('fileBrowserCard');
+            const fileListBody = document.getElementById('fileListBody');
+            const fileEmptyState = document.getElementById('fileEmptyState');
+            const fileTable = document.getElementById('fileTable');
+
+            fileBrowserCard.style.display = 'block';
+            fileListBody.innerHTML = '<tr><td colspan="4" class="text-center py-3"><div class="spinner-border" role="status"></div></td></tr>';
+            fileEmptyState.style.display = 'none';
+
+            const deviceCard = document.querySelector(`.device-card[data-device-id="${deviceId}"]`);
+            if (deviceCard) {
+                document.getElementById('deviceNameLabel').textContent = deviceCard.querySelector('.card-title').textContent;
+            }
+
+            const params = new URLSearchParams();
+            if (path) params.set('path', path);
+
+            fetch(`/api/usb/devices/${deviceId}/files?${params.toString()}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        fileListBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger">${data.message}</td></tr>`;
+                        return;
+                    }
+
+                    currentPath = data.currentPath;
+                    updateBreadcrumb(currentPath);
+
+                    const files = data.files;
+                    if (files.length === 0) {
+                        fileTable.style.display = 'none';
+                        fileEmptyState.style.display = 'block';
+                        return;
+                    }
+
+                    fileTable.style.display = '';
+                    fileEmptyState.style.display = 'none';
+                    fileListBody.innerHTML = '';
+
+                    files.forEach(file => {
+                        const tr = document.createElement('tr');
+                        const icon = file.directory ? '📁' : '📄';
+                        const size = file.directory ? '-' : formatSize(file.size);
+                        const time = formatTime(file.lastModified);
+
+                        tr.innerHTML = `
+                            <td>
+                                <span class="file-icon">${icon}</span>
+                                <span>${file.name}</span>
+                            </td>
+                            <td>${size}</td>
+                            <td>${time}</td>
+                            <td>
+                                ${file.directory
+                                    ? `<button class="btn btn-sm btn-outline-primary enter-dir-btn" data-path="${file.path}">📂 打开</button>`
+                                    : `<button class="btn btn-sm btn-success import-btn" data-path="${file.path}" data-name="${file.name}">📥 导入</button>`
+                                }
+                            </td>
+                        `;
+                        fileListBody.appendChild(tr);
+
+                        if (file.directory) {
+                            tr.querySelector('.enter-dir-btn').addEventListener('click', function() {
+                                browseFiles(deviceId, this.dataset.path);
+                            });
+                            tr.querySelector('td:first-child').style.cursor = 'pointer';
+                            tr.querySelector('td:first-child').addEventListener('dblclick', function() {
+                                browseFiles(deviceId, file.path);
+                            });
+                        } else {
+                            tr.querySelector('.import-btn').addEventListener('click', function() {
+                                importFile(deviceId, this.dataset.path, this.dataset.name);
+                            });
+                        }
+                    });
+                })
+                .catch(error => {
+                    fileListBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger">加载失败: ${error.message}</td></tr>`;
+                });
+        }
+
+        // 更新面包屑导航
+        function updateBreadcrumb(path) {
+            const breadcrumb = document.getElementById('breadcrumbNav');
+            breadcrumb.innerHTML = '<li class="breadcrumb-item"><a data-path="">根目录</a></li>';
+
+            if (path && path !== '/') {
+                const parts = path.split('/').filter(p => p);
+                let accumulated = '';
+                parts.forEach((part, index) => {
+                    accumulated += (accumulated ? '/' : '') + part;
+                    const li = document.createElement('li');
+                    li.className = 'breadcrumb-item';
+                    if (index === parts.length - 1) {
+                        li.classList.add('active');
+                        li.textContent = part;
+                    } else {
+                        li.innerHTML = `<a data-path="${accumulated}">${part}</a>`;
+                    }
+                    breadcrumb.appendChild(li);
+                });
+            }
+
+            breadcrumb.querySelectorAll('a').forEach(a => {
+                a.addEventListener('click', function() {
+                    browseFiles(selectedDeviceId, this.dataset.path);
+                });
+            });
+        }
+
+        // 上级目录
+        document.getElementById('goUpBtn').addEventListener('click', function() {
+            if (!currentPath || currentPath === '/') return;
+            const parts = currentPath.split('/').filter(p => p);
+            parts.pop();
+            const parentPath = parts.join('/');
+            browseFiles(selectedDeviceId, parentPath);
+        });
+
+        // 导入文件（从 USB 复制到服务器）
+        function importFile(deviceId, filePath, fileName) {
+            const transferCard = document.getElementById('transferCard');
+            transferCard.style.display = 'block';
+            document.getElementById('transferFileName').textContent = `正在导入: ${fileName}`;
+            document.getElementById('transferProgressBar').style.width = '0%';
+            document.getElementById('transferPercent').textContent = '0%';
+            document.getElementById('transferProgressBar').classList.remove('bg-success', 'bg-danger');
+            document.getElementById('transferProgressBar').classList.add('progress-bar-animated');
+            document.getElementById('cancelTransferBtn').disabled = false;
+
+            fetch('/api/usb/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ deviceId, filePath })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentTaskId = data.taskId;
+                    if (data.taskId) {
+                        pollTransferProgress(data.taskId, function(success, errorMsg) {
+                            if (success) {
+                                showImportSuccess(fileName);
+                            } else {
+                                showTransferError(errorMsg || '导入失败');
+                            }
+                        });
+                    } else {
+                        showImportSuccess(fileName);
+                    }
+                } else {
+                    showTransferError(data.message);
+                }
+            })
+            .catch(error => {
+                showTransferError(error.message);
+            });
+        }
+
+        function showImportSuccess(fileName) {
+            document.getElementById('transferProgressBar').style.width = '100%';
+            document.getElementById('transferPercent').textContent = '100%';
+            document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
+            document.getElementById('transferProgressBar').classList.add('bg-success');
+            document.getElementById('cancelTransferBtn').disabled = true;
+            const transferProgress = document.getElementById('transferProgress');
+            transferProgress.innerHTML = `
+                <div class="alert alert-success">
+                    <h6>✅ 导入成功！</h6>
+                    <p class="mb-1">文件 <strong>${fileName}</strong> 已从 USB 设备复制到服务器。</p>
+                    <p class="mb-0">你可以前往 <a href="/" class="alert-link">首页文件列表</a> 查看、下载或分享此文件。</p>
+                </div>
+                <div class="mt-2">
+                    <a href="/" class="btn btn-primary">📋 前往文件列表</a>
+                    <button class="btn btn-outline-secondary" onclick="resetTransferCard()">继续浏览</button>
+                </div>
+            `;
+        }
+
+        function showTransferError(message) {
+            document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
+            document.getElementById('transferProgressBar').classList.add('bg-danger');
+            document.getElementById('transferPercent').textContent = '失败';
+            document.getElementById('cancelTransferBtn').disabled = true;
+            const transferProgress = document.getElementById('transferProgress');
+            transferProgress.innerHTML = `
+                <div class="alert alert-danger">
+                    <h6>❌ 传输失败</h6>
+                    <p class="mb-0">${message}</p>
+                </div>
+                <button class="btn btn-outline-secondary mt-2" onclick="resetTransferCard()">关闭</button>
+            `;
+        }
+
+        // 导出文件到 USB 设备
+        function exportToUsb(fileId, fileName) {
+            if (!selectedDeviceId) {
+                alert('请先选择一个 USB 设备');
+                return;
+            }
+
+            const targetPath = prompt('请输入导出到 USB 设备的目标路径（留空则使用根目录）:', '/');
+            if (targetPath === null) return;
+
+            const finalPath = targetPath.trim() || '/';
+
+            const transferCard = document.getElementById('transferCard');
+            transferCard.style.display = 'block';
+            document.getElementById('transferFileName').textContent = `正在导出: ${fileName}`;
+            document.getElementById('transferProgressBar').style.width = '0%';
+            document.getElementById('transferPercent').textContent = '0%';
+            document.getElementById('transferProgressBar').classList.remove('bg-success', 'bg-danger');
+            document.getElementById('transferProgressBar').classList.add('progress-bar-animated');
+            document.getElementById('cancelTransferBtn').disabled = false;
+
+            fetch('/api/usb/export', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fileId: fileId,
+                    deviceId: selectedDeviceId,
+                    targetPath: finalPath
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentTaskId = data.taskId;
+                    if (data.taskId) {
+                        pollTransferProgress(data.taskId, function(success, errorMsg) {
+                            if (success) {
+                                showExportSuccess(fileName, finalPath);
+                            } else {
+                                showTransferError(errorMsg || '导出失败');
+                            }
+                        });
+                    } else {
+                        showExportSuccess(fileName, finalPath);
+                    }
+                } else {
+                    showTransferError(data.message);
+                }
+            })
+            .catch(error => {
+                showTransferError(error.message);
+            });
+        }
+
+        function showExportSuccess(fileName, targetPath) {
+            document.getElementById('transferProgressBar').style.width = '100%';
+            document.getElementById('transferPercent').textContent = '100%';
+            document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
+            document.getElementById('transferProgressBar').classList.add('bg-success');
+            document.getElementById('cancelTransferBtn').disabled = true;
+            const transferProgress = document.getElementById('transferProgress');
+            transferProgress.innerHTML = `
+                <div class="alert alert-success">
+                    <h6>✅ 导出成功！</h6>
+                    <p class="mb-1">文件 <strong>${fileName}</strong> 已导出到 USB 设备。</p>
+                    <p class="mb-0">目标路径: ${targetPath}</p>
+                </div>
+                <button class="btn btn-outline-secondary mt-2" onclick="resetTransferCard()">关闭</button>
+            `;
+        }
+
+        // 取消传输
+        document.getElementById('cancelTransferBtn').addEventListener('click', function() {
+            if (currentTaskId) {
+                this.disabled = true;
+                fetch(`/api/usb/cancel/${currentTaskId}`, { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            document.getElementById('transferPercent').textContent = '已取消';
+                            document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
+                            document.getElementById('transferProgressBar').classList.add('bg-warning');
+                        }
+                    });
+            }
+        });
+
+        // 加载服务器文件列表（用于导出到 USB）
+        function loadServerFiles() {
+            const serverFilesCard = document.getElementById('serverFilesCard');
+            const serverFileListBody = document.getElementById('serverFileListBody');
+            const serverFileEmptyState = document.getElementById('serverFileEmptyState');
+            const serverFileTable = document.getElementById('serverFileTable');
+
+            serverFilesCard.style.display = 'block';
+            serverFileListBody.innerHTML = '<tr><td colspan="5" class="text-center py-3"><div class="spinner-border" role="status"></div></td></tr>';
+            serverFileEmptyState.style.display = 'none';
+
+            fetch('/api/usb/server-files')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success || !data.files || data.files.length === 0) {
+                        serverFileTable.style.display = 'none';
+                        serverFileEmptyState.style.display = 'block';
+                        return;
+                    }
+
+                    serverFileTable.style.display = '';
+                    serverFileEmptyState.style.display = 'none';
+                    serverFileListBody.innerHTML = '';
+
+                    data.files.forEach(file => {
+                        const tr = document.createElement('tr');
+                        const sourceBadge = getSourceBadge(file.source);
+                        const time = file.createdAt ? new Date(file.createdAt).toLocaleString('zh-CN') : '-';
+
+                        tr.innerHTML = `
+                            <td>
+                                <span class="file-icon">📄</span>
+                                <span>${file.originalName}</span>
+                            </td>
+                            <td>${formatSize(file.fileSize)}</td>
+                            <td>${time}</td>
+                            <td>${sourceBadge}</td>
+                            <td>
+                                <button class="btn btn-sm btn-info export-btn"
+                                        data-file-id="${file.id}"
+                                        data-file-name="${file.originalName}">📤 导出到 USB</button>
+                            </td>
+                        `;
+                        serverFileListBody.appendChild(tr);
+
+                        tr.querySelector('.export-btn').addEventListener('click', function() {
+                            exportToUsb(this.dataset.fileId, this.dataset.fileName);
+                        });
+                    });
+                })
+                .catch(error => {
+                    serverFileListBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">加载失败: ${error.message}</td></tr>`;
+                });
+        }
+    </script>
+</body>
+</html>

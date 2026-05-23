@@ -37,3 +37,13 @@ bluetooth:
   auto-receive: true
   scan-timeout: 10
   poll-interval: 5000
+
+# USB config
+usb:
+  enabled: true
+  mount-points:
+    - /media
+    - /mnt
+    - /run/media
+  temp-dir: /tmp/usb-transfer
+  scan-interval: 30000
