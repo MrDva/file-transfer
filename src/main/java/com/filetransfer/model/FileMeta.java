@@ -28,6 +28,11 @@ public class FileMeta {
     private String shareCode;
 
     @Column(nullable = false)
+    private String source = "WEB";
+
+    private String deviceName;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt;
 
     public FileMeta() {
@@ -42,6 +47,7 @@ public class FileMeta {
         this.contentType = contentType;
         this.isPrivate = isPrivate;
         this.shareCode = shareCode;
+        this.source = "WEB";
         this.createdAt = LocalDateTime.now();
     }
 
@@ -108,5 +114,21 @@ public class FileMeta {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
+    public String getDeviceName() {
+        return deviceName;
+    }
+
+    public void setDeviceName(String deviceName) {
+        this.deviceName = deviceName;
     }
 }

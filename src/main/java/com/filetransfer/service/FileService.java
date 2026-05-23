@@ -91,6 +91,21 @@ public class FileService {
         return new FileSystemResource(filePath);
     }
 
+    public String getUploadDir() {
+        return uploadDir;
+    }
+
+    public String getAbsolutePath(FileMeta fileMeta) {
+        return uploadPath.resolve(fileMeta.getStoredPath()).toAbsolutePath().toString();
+    }
+
+    public List<FileMeta> getFilesBySource(String source) {
+        if (source == null || "ALL".equalsIgnoreCase(source)) {
+            return fileMetaRepository.findAllByOrderByCreatedAtDesc();
+        }
+        return fileMetaRepository.findBySourceOrderByCreatedAtDesc(source);
+    }
+
     public boolean deleteFile(String id) {
         Optional<FileMeta> metaOpt = fileMetaRepository.findById(id);
         if (metaOpt.isEmpty()) {

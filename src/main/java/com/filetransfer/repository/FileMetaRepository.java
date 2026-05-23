@@ -13,4 +13,8 @@ public interface FileMetaRepository extends JpaRepository<FileMeta, String> {
     List<FileMeta> findByIsPrivateFalseOrderByCreatedAtDesc();
 
     Optional<FileMeta> findByShareCode(String shareCode);
+
+    List<FileMeta> findBySourceOrderByCreatedAtDesc(String source);
+
+    List<FileMeta> findAllByOrderByCreatedAtDesc();
 }

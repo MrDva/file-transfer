@@ -48,8 +48,14 @@ public class FileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<FileMeta>> getFileList() {
-        List<FileMeta> files = fileService.getPublicFiles();
+    public ResponseEntity<List<FileMeta>> getFileList(
+            @RequestParam(value = "source", defaultValue = "ALL") String source) {
+        List<FileMeta> files;
+        if ("ALL".equalsIgnoreCase(source)) {
+            files = fileService.getPublicFiles();
+        } else {
+            files = fileService.getFilesBySource(source);
+        }
         return ResponseEntity.ok(files);
     }
 

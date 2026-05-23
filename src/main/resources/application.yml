@@ -29,3 +29,11 @@ spring:
 # Custom config
 file:
   upload-dir: ./uploads
+
+# Bluetooth config
+bluetooth:
+  enabled: true
+  receive-dir: /tmp/obexd
+  auto-receive: true
+  scan-timeout: 10
+  poll-interval: 5000
