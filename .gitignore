@@ -29,3 +29,7 @@ gradle-wrapper.jar # Gradle Wrapper JAR 包[reference:28]
 .DS_Store          # macOS 系统文件[reference:29]
 Thumbs.db          # Windows 缩略图缓存[reference:30]
 .env               # 本地环境变量配置[reference:31]
+
+uploads/
+target/
+data/
