@@ -272,17 +272,28 @@ public class UsbDeviceService {
 
     /**
      * 获取设备容量信息
+     * 注意：GVFS/AFC (iPhone)、MTP 等 FUSE 文件系统的 getTotalSpace()/getUsableSpace() 返回 0
+     * 当检测到 totalSpace == 0 时，标记为 -1（未知），前端据此显示"空间未知"
      */
     private void enrichDeviceWithSpaceInfo(UsbDevice device) {
         try {
             Path mountPoint = Paths.get(device.getMountPoint());
             if (Files.exists(mountPoint)) {
                 java.io.File store = mountPoint.toFile();
-                device.setTotalSpace(store.getTotalSpace());
-                device.setUsedSpace(store.getTotalSpace() - store.getUsableSpace());
+                long totalSpace = store.getTotalSpace();
+                if (totalSpace > 0) {
+                    device.setTotalSpace(totalSpace);
+                    device.setUsedSpace(totalSpace - store.getUsableSpace());
+                } else {
+                    // FUSE 文件系统无法获取容量信息，标记为未知
+                    device.setTotalSpace(-1L);
+                    device.setUsedSpace(-1L);
+                }
             }
         } catch (Exception e) {
             log.debug("无法获取设备容量信息: {}", device.getMountPoint());
+            device.setTotalSpace(-1L);
+            device.setUsedSpace(-1L);
         }
     }
 
@@ -478,7 +489,19 @@ public class UsbDeviceService {
 
         Path sourcePath = Paths.get(fileService.getUploadDir()).toAbsolutePath().normalize().resolve(meta.getStoredPath());
         Path mountPointPath = Paths.get(targetDevice.getMountPoint()).normalize();
-        Path destPath = mountPointPath.resolve(targetPath.startsWith("/") ? targetPath.substring(1) : targetPath).normalize();
+        // 构建目标路径：如果 targetPath 是根目录或空，则使用原文件名
+        String resolvedTarget = targetPath.startsWith("/") ? targetPath.substring(1) : targetPath;
+        Path destPath;
+        if (resolvedTarget.isEmpty()) {
+            // 目标为根目录，使用原文件名
+            destPath = mountPointPath.resolve(meta.getOriginalName()).normalize();
+        } else {
+            destPath = mountPointPath.resolve(resolvedTarget).normalize();
+        }
+        // 如果目标路径是一个已存在的目录，则将文件名追加到路径后
+        if (Files.isDirectory(destPath)) {
+            destPath = destPath.resolve(meta.getOriginalName()).normalize();
+        }
 
         // 安全检查
         if (!destPath.startsWith(mountPointPath)) {
@@ -490,10 +513,18 @@ public class UsbDeviceService {
         }
 
         // 检查目标设备空间
+        // 注意：GVFS/AFC (iPhone)、MTP 等 FUSE 文件系统的 getUsableSpace() 返回 0（statvfs 不可用）
+        // 通过 getTotalSpace() == 0 判断是否为 FUSE 文件系统，跳过不可靠的空间检查
         java.io.File destStore = mountPointPath.toFile();
-        long availableSpace = destStore.getUsableSpace();
-        if (availableSpace < meta.getFileSize()) {
-            return new ExportResult(false, "USB 设备空间不足");
+        long totalSpace = destStore.getTotalSpace();
+        if (totalSpace > 0) {
+            // 非 FUSE 文件系统，保留原有的空间检查
+            long availableSpace = destStore.getUsableSpace();
+            if (availableSpace < meta.getFileSize()) {
+                return new ExportResult(false, "USB 设备空间不足");
+            }
+        } else {
+            log.info("FUSE 文件系统检测 (getTotalSpace=0)，跳过空间前置检查，依赖 Files.copy() 报告实际错误");
         }
 
         // 创建传输任务
@@ -533,7 +564,12 @@ public class UsbDeviceService {
             task.setStatus("error");
             task.setErrorMessage(e.getMessage());
             log.error("USB 文件导出失败: {} -> {}", fileId, targetPath, e);
-            return new ExportResult(false, "导出失败: " + e.getMessage());
+            // 区分"空间不足"和其他写入错误
+            String errorMsg = e.getMessage();
+            if (errorMsg != null && errorMsg.toLowerCase().contains("no space left")) {
+                return new ExportResult(false, "USB 设备空间不足");
+            }
+            return new ExportResult(false, "导出失败: " + errorMsg);
         }
     }
     /**

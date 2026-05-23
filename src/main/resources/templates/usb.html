@@ -279,8 +279,9 @@
                     }
                     deviceList.innerHTML = '';
                     devices.forEach(device => {
-                        const totalSpace = device.totalSpace ? formatSize(device.totalSpace) : '未知';
-                        const availableSpace = device.availableSpace ? formatSize(device.availableSpace) : '未知';
+                        // totalSpace 为 -1 表示 FUSE 文件系统无法获取容量信息
+                        const totalSpace = device.totalSpace > 0 ? formatSize(device.totalSpace) : '未知';
+                        const availableSpace = device.availableSpace > 0 ? formatSize(device.availableSpace) : '未知';
                         let typeBadge = '💾 存储';
                         if (device.deviceType === 'MTP') typeBadge = '📱 MTP';
                         else if (device.deviceType === 'AFC') typeBadge = '🍎 AFC (Apple)';
