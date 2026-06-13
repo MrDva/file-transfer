@@ -27,6 +27,12 @@ public class UsbDeviceService {
 
     private static final Logger log = LoggerFactory.getLogger(UsbDeviceService.class);
 
+    /**
+     * MTP 设备不支持的文件名字符
+     * 参考: https://en.wikipedia.org/wiki/Design_of_the_FAT_file_system
+     */
+    public static final Set<Character> MTP_INVALID_CHARS = Set.of('\\', ':', '?', '*', '"', '<', '>', '|');
+
     private final UsbConfig usbConfig;
     private final FileMetaRepository fileMetaRepository;
     private final FileService fileService;
@@ -463,7 +469,7 @@ public class UsbDeviceService {
     /**
      * 导出文件到 USB 设备
      */
-    public ExportResult exportFile(String fileId, String deviceId, String targetPath) {
+    public ExportResult exportFile(String fileId, String deviceId, String targetPath, boolean createDirs) {
         if (!isEnabled()) {
             return new ExportResult(false, "USB 功能未启用");
         }
@@ -475,6 +481,12 @@ public class UsbDeviceService {
         }
 
         FileMeta meta = metaOpt.get();
+
+        // 路径合法性校验
+        String validationError = validateTargetPath(targetPath);
+        if (validationError != null) {
+            return new ExportResult(false, validationError, null, "INVALID_PATH", targetPath);
+        }
 
         // 查找设备
         List<UsbDevice> devices = detectDevices();
@@ -489,18 +501,31 @@ public class UsbDeviceService {
 
         Path sourcePath = Paths.get(fileService.getUploadDir()).toAbsolutePath().normalize().resolve(meta.getStoredPath());
         Path mountPointPath = Paths.get(targetDevice.getMountPoint()).normalize();
-        // 构建目标路径：如果 targetPath 是根目录或空，则使用原文件名
+        // 构建目标路径：始终将 targetPath 视为目录路径，追加原文件名
         String resolvedTarget = targetPath.startsWith("/") ? targetPath.substring(1) : targetPath;
+        Path destDir;
         Path destPath;
         if (resolvedTarget.isEmpty()) {
             // 目标为根目录，使用原文件名
-            destPath = mountPointPath.resolve(meta.getOriginalName()).normalize();
+            destDir = mountPointPath.normalize();
+            destPath = destDir.resolve(meta.getOriginalName()).normalize();
         } else {
-            destPath = mountPointPath.resolve(resolvedTarget).normalize();
+            destDir = mountPointPath.resolve(resolvedTarget).normalize();
+            destPath = destDir.resolve(meta.getOriginalName()).normalize();
         }
-        // 如果目标路径是一个已存在的目录，则将文件名追加到路径后
-        if (Files.isDirectory(destPath)) {
-            destPath = destPath.resolve(meta.getOriginalName()).normalize();
+
+        // 检查目标目录是否存在
+        if (!Files.exists(destDir)) {
+            if (createDirs) {
+                try {
+                    Files.createDirectories(destDir);
+                    log.info("已创建目标目录: {}", destDir);
+                } catch (IOException e) {
+                    return new ExportResult(false, "无法创建目标目录: " + e.getMessage(), null, "DIR_CREATE_FAIL", destDir.toString());
+                }
+            } else {
+                return new ExportResult(false, "目标目录不存在: " + resolvedTarget, null, "DIR_NOT_FOUND", destDir.toString());
+            }
         }
 
         // 安全检查
@@ -600,6 +625,44 @@ public class UsbDeviceService {
                 }
             }
         }
+    }
+
+    /**
+     * 校验目标路径是否合法（MTP 设备文件名限制）
+     * @param targetPath 用户输入的目标路径
+     * @return null 表示合法，非空字符串表示错误信息
+     */
+    public String validateTargetPath(String targetPath) {
+        if (targetPath == null || targetPath.trim().isEmpty() || "/".equals(targetPath.trim())) {
+            return null; // 空路径或根路径视为合法
+        }
+        // 按 / 分割路径各段
+        String[] segments = targetPath.split("/");
+        if (segments.length == 0) {
+            return null; // 仅有斜杠的路径已在前面处理
+        }
+        for (int i = 0; i < segments.length; i++) {
+            String seg = segments[i];
+            if (seg.isEmpty()) continue;
+            // 检查各段中的非法字符
+            for (char c : MTP_INVALID_CHARS) {
+                if (seg.indexOf(c) >= 0) {
+                    return "路径包含非法字符 '" + c + "'，MTP 设备不支持该字符";
+                }
+            }
+            // 检查是否以空格或点号结尾
+            if (seg.endsWith(".") || seg.endsWith(" ")) {
+                return "路径段 '" + seg + "' 不能以空格或点号结尾";
+            }
+        }
+        // 检查最后一段是否看起来像文件名（含扩展名且不是以点开头）
+        String lastName = segments[segments.length - 1];
+        if (lastName.contains(".") && !lastName.startsWith(".")) {
+            int dotIndex = lastName.lastIndexOf('.');
+            String ext = lastName.substring(dotIndex);
+            return "目标路径的最后一段看起来像文件名（含扩展名 '" + ext + "'），请输入目录路径";
+        }
+        return null; // 合法
     }
 
     /**
@@ -720,19 +783,29 @@ public class UsbDeviceService {
         private final boolean success;
         private final String message;
         private final String taskId;
+        private final String code;
+        private final String path;
 
         public ExportResult(boolean success, String message) {
-            this(success, message, null);
+            this(success, message, null, null, null);
         }
 
         public ExportResult(boolean success, String message, String taskId) {
+            this(success, message, taskId, null, null);
+        }
+
+        public ExportResult(boolean success, String message, String taskId, String code, String path) {
             this.success = success;
             this.message = message;
             this.taskId = taskId;
+            this.code = code;
+            this.path = path;
         }
 
         public boolean isSuccess() { return success; }
         public String getMessage() { return message; }
         public String getTaskId() { return taskId; }
+        public String getCode() { return code; }
+        public String getPath() { return path; }
     }
 }

@@ -138,7 +138,7 @@ public class UsbController {
                 ));
             }
 
-            UsbDeviceService.ExportResult result = usbDeviceService.exportFile(fileId, deviceId, targetPath);
+            UsbDeviceService.ExportResult result = usbDeviceService.exportFile(fileId, deviceId, targetPath, true);
             if (result.isSuccess()) {
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", true);
