@@ -2,6 +2,8 @@
 comet_change: fix-usb-transfer-card-dom-not-responding
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-06-13-fix-usb-transfer-card-dom-not-responding
+status: final
 ---
 
 # USB 传输进度卡片 DOM 持久性修复

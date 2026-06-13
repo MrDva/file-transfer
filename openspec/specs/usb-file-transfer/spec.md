@@ -60,7 +60,10 @@ The system SHALL display the server's file list on the USB page, allowing users 
 - **THEN** the system SHALL display an empty state message: "服务器上暂无文件，请先上传或从 USB 导入"
 
 ### Requirement: USB file transfer shows progress
+
 The system SHALL display real-time progress during USB file import and export operations.
+The progress display area SHALL maintain DOM element persistence across multiple operations,
+ensuring that subsequent import/export operations can reuse the same DOM elements without page refresh.
 
 #### Scenario: Import progress updates during transfer
 - **WHEN** a file is being imported from a USB device
@@ -77,25 +80,30 @@ The system SHALL display real-time progress during USB file import and export op
   - Provide a clickable link/button to navigate to the home page file list
   - Provide a "Continue browsing" button to stay on the USB page
   - The progress indicator SHALL reach 100%
+  - The progress bar DOM elements (progress bar, percent label, filename label, cancel button) SHALL remain in the DOM after completion
 
 #### Scenario: Export completion feedback
 - **WHEN** a USB file export completes successfully
 - **THEN** the system SHALL show a success message and the progress indicator SHALL reach 100%
+- **AND** the progress bar DOM elements SHALL remain in the DOM after completion
 
 #### Scenario: Transfer failure feedback
 - **WHEN** a USB file import or export fails
 - **THEN** the system SHALL show an inline error panel (not a browser alert) with the failure reason and a close button
+- **AND** the progress bar DOM elements SHALL remain in the DOM after the error panel is displayed
 
 ### Requirement: User can cancel USB file transfer
+
 The system SHALL allow users to cancel an ongoing USB file import or export operation.
+The cancel button SHALL remain in the DOM after cancellation to allow visual status confirmation.
 
 #### Scenario: Cancel import operation
 - **WHEN** a file is being imported from a USB device and user clicks the "Cancel" button
-- **THEN** the system SHALL stop the transfer, delete any partially copied file, and display a cancellation message
+- **THEN** the system SHALL stop the transfer, delete any partially copied file, and display a cancellation message, and the progress bar DOM elements SHALL remain in the DOM
 
 #### Scenario: Cancel export operation
 - **WHEN** a file is being exported to a USB device and user clicks the "Cancel" button
-- **THEN** the system SHALL stop the transfer, delete any partially copied file on the USB device, and display a cancellation message
+- **THEN** the system SHALL stop the transfer, delete any partially copied file on the USB device, and display a cancellation message, and the progress bar DOM elements SHALL remain in the DOM
 
 ### Requirement: USB device capacity display handles FUSE filesystems
 The system SHALL handle FUSE filesystem (GVFS/AFC/MTP) capacity information gracefully in the UI.
@@ -135,6 +143,30 @@ The system SHALL allow users to copy the current directory path with one click i
 #### Scenario: Copy directory path successfully
 - **WHEN** user clicks the "Copy Path" button next to a directory entry in the USB file browser
 - **THEN** the system SHALL copy the relative path of that directory to the clipboard and display a brief "已复制" toast notification
+
+### Requirement: User can perform multiple consecutive transfer operations
+
+The system SHALL support consecutive USB import/export operations without requiring a page refresh.
+
+#### Scenario: Import after previous import completion
+- **WHEN** a USB file import completes or fails, and user clicks "Import" on another file
+- **THEN** the system SHALL start the new import operation immediately and display its progress
+
+#### Scenario: Export after previous export completion
+- **WHEN** a USB file export completes or fails, and user clicks "Export to USB" on another file
+- **THEN** the system SHALL start the new export operation immediately and display its progress
+
+#### Scenario: Import after export completion
+- **WHEN** a USB export completes or fails, and user clicks "Import" on a USB file
+- **THEN** the system SHALL start the import operation immediately and display its progress
+
+#### Scenario: Reset transfer card and start a new operation
+- **WHEN** user clicks the "Continue browsing" or "Close" button after a completed/failed transfer, then clicks "Import" or "Export to USB" on another file
+- **THEN** the system SHALL:
+  - Reset the progress bar to 0%
+  - Clear the previous status message
+  - Enable the cancel button
+  - Start the new operation
 
 ## Implementation Notes
 

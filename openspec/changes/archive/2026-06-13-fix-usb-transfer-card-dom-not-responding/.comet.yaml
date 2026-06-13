@@ -16,6 +16,6 @@ verification_report: docs/superpowers/reports/2026-06-13-fix-usb-transfer-card-d
 branch_status: handled
 created_at: 2026-06-13
 verified_at: 2026-06-13
-archived: false
+archived: true
 handoff_context: openspec/changes/fix-usb-transfer-card-dom-not-responding/.comet/handoff/design-context.json
 handoff_hash: 65017f0fdc4cad35e2c4fe2b44eb4563e0af2f41fed1cd208bd67e2d93f77d8b

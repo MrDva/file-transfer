@@ -2,6 +2,7 @@
 change: fix-usb-transfer-card-dom-not-responding
 design-doc: docs/superpowers/specs/2026-06-13-fix-usb-transfer-card-dom-not-responding-design.md
 base-ref: 3412265596f6bb2ac12ced1a68da7f51b4913dba
+archived-with: 2026-06-13-fix-usb-transfer-card-dom-not-responding
 ---
 
 # USB 传输进度卡片 DOM 持久性修复 - 实施计划
