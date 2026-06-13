@@ -1,18 +1,4 @@
-# 蓝牙发送 — 规格说明（修复版）
-
-## 变更说明
-
-本次变更修复蓝牙发送到 Android 设备的兼容性问题。将底层实现从 `obexctl` 交互式调用改为 Python D-Bus 脚本（`scripts/obex-send.py`），在 `CreateSession` 时传入 `Source`（本机蓝牙 MAC 地址）和 `Target`（'opp'）参数，并通过保持 D-Bus 连接存活确保 obexd 不会取消 session。
-
-## 原有规格（不变部分）
-
-- API 接口 `POST /api/bluetooth/send` 不变
-- API 接口 `GET /api/bluetooth/status/{taskId}` 不变
-- API 接口 `POST /api/bluetooth/cancel/{taskId}` 不变
-- 前端 HTML/JS 逻辑不变
-- 文件选择和设备选择 UI 不变
-
-## 新增/变更的场景
+## ADDED Scenarios
 
 ### D-Bus Session 创建（带 Source/Target 参数）
 
@@ -68,3 +54,10 @@
 **WHEN** Python 脚本 `SendFile` 调用抛出异常
 **THEN** 系统 SHALL 设置任务状态为 "error"
 **AND** 系统 SHALL 返回包含具体错误信息的消息
+
+## MODIFIED Scenarios
+
+### Requirement: Send file to paired Bluetooth device
+
+底层发送实现从 `obexctl` 交互式命令改为 Python D-Bus 脚本（`scripts/obex-send.py`），在 `CreateSession` 时传入 `Source`（本机蓝牙 MAC 地址）和 `Target`（'opp'）参数，并通过保持 D-Bus 连接存活确保 obexd 不会取消 session。
+
