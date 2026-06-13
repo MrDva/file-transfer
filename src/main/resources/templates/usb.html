@@ -212,19 +212,24 @@
                 </div>
                 <div class="card-body">
                     <div id="transferProgress">
-                        <div class="d-flex justify-content-between mb-1">
-                            <span id="transferFileName"></span>
-                            <span id="transferPercent">0%</span>
+                        <!-- 进度条区域：固定，不被替换 -->
+                        <div id="transferProgressBarSection">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span id="transferFileName"></span>
+                                <span id="transferPercent">0%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                     id="transferProgressBar"
+                                     role="progressbar"
+                                     style="width: 0%"></div>
+                            </div>
+                            <div class="mt-2">
+                                <button class="btn btn-danger btn-sm" id="cancelTransferBtn">取消传输</button>
+                            </div>
                         </div>
-                        <div class="progress">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated"
-                                 id="transferProgressBar"
-                                 role="progressbar"
-                                 style="width: 0%"></div>
-                        </div>
-                        <div class="mt-2">
-                            <button class="btn btn-danger btn-sm" id="cancelTransferBtn">取消传输</button>
-                        </div>
+                        <!-- 消息区域：仅用于渲染成功/失败/取消消息 -->
+                        <div id="transferMessage"></div>
                     </div>
                 </div>
             </div>
@@ -267,21 +272,16 @@
         function resetTransferCard() {
             document.getElementById('transferCard').style.display = 'none';
             currentTaskId = null;
-            document.getElementById('transferProgress').innerHTML = `
-                <div class="d-flex justify-content-between mb-1">
-                    <span id="transferFileName"></span>
-                    <span id="transferPercent">0%</span>
-                </div>
-                <div class="progress">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated"
-                         id="transferProgressBar"
-                         role="progressbar"
-                         style="width: 0%"></div>
-                </div>
-                <div class="mt-2">
-                    <button class="btn btn-danger btn-sm" id="cancelTransferBtn">取消传输</button>
-                </div>
-            `;
+            // 重置进度条状态
+            const progressBar = document.getElementById('transferProgressBar');
+            progressBar.style.width = '0%';
+            progressBar.className = 'progress-bar progress-bar-striped progress-bar-animated';
+            document.getElementById('transferPercent').textContent = '0%';
+            document.getElementById('transferFileName').textContent = '';
+            // 清空消息区域
+            document.getElementById('transferMessage').innerHTML = '';
+            // 启用取消按钮
+            document.getElementById('cancelTransferBtn').disabled = false;
         }
 
         // 轮询传输进度
@@ -545,8 +545,8 @@
             document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
             document.getElementById('transferProgressBar').classList.add('bg-success');
             document.getElementById('cancelTransferBtn').disabled = true;
-            const transferProgress = document.getElementById('transferProgress');
-            transferProgress.innerHTML = `
+            const transferMessage = document.getElementById('transferMessage');
+            transferMessage.innerHTML = `
                 <div class="alert alert-success">
                     <h6>✅ 导入成功！</h6>
                     <p class="mb-1">文件 <strong>${fileName}</strong> 已从 USB 设备复制到服务器。</p>
@@ -564,8 +564,8 @@
             document.getElementById('transferProgressBar').classList.add('bg-danger');
             document.getElementById('transferPercent').textContent = '失败';
             document.getElementById('cancelTransferBtn').disabled = true;
-            const transferProgress = document.getElementById('transferProgress');
-            transferProgress.innerHTML = `
+            const transferMessage = document.getElementById('transferMessage');
+            transferMessage.innerHTML = `
                 <div class="alert alert-danger">
                     <h6>❌ 传输失败</h6>
                     <p class="mb-0">${message}</p>
@@ -797,8 +797,8 @@
             document.getElementById('transferProgressBar').classList.remove('progress-bar-animated');
             document.getElementById('transferProgressBar').classList.add('bg-success');
             document.getElementById('cancelTransferBtn').disabled = true;
-            const transferProgress = document.getElementById('transferProgress');
-            transferProgress.innerHTML = `
+            const transferMessage = document.getElementById('transferMessage');
+            transferMessage.innerHTML = `
                 <div class="alert alert-success">
                     <h6>✅ 导出成功！</h6>
                     <p class="mb-1">文件 <strong>${fileName}</strong> 已导出到 USB 设备。</p>
