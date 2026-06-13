@@ -46,6 +46,8 @@ The cancel button SHALL remain in the DOM after cancellation to allow visual sta
 - **WHEN** a file is being exported to a USB device and user clicks the "Cancel" button
 - **THEN** the system SHALL stop the transfer, delete any partially copied file on the USB device, and display a cancellation message, and the progress bar DOM elements SHALL remain in the DOM
 
+## ADDED Requirements
+
 ### Requirement: User can perform multiple consecutive transfer operations
 
 The system SHALL support consecutive USB import/export operations without requiring a page refresh.
