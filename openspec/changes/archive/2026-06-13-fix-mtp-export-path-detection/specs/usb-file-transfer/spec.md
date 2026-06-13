@@ -1,8 +1,11 @@
-## DELTA Requirements
+## MODIFIED Requirements
 
-### Changes to: Export file to USB device successfully
+### Requirement: User can export files to USB device
 
-- **WHEN** user selects a file, chooses a target USB device, specifies a target path, and clicks "Export to USB"
+The system SHALL validate the target path and handle directory existence correctly during export to USB device.
+
+#### Scenario: Export file to USB device successfully
+- **WHEN** user selects a file from the server file list on the USB page, chooses a target USB device, specifies a target path, and clicks "Export to USB"
 - **THEN** the system SHALL:
   1. Validate the target path does not contain MTP-invalid characters (`\ : ? * " < > |`)
   2. Validate the target path's last segment does not look like a filename (contains `.` extension)
@@ -11,7 +14,17 @@
   5. **If directory does NOT exist**: return a response with `code: "DIR_NOT_FOUND"` and the target path
   6. Display a success message with the final target path
 
-### New Requirement: User can create target directory during export
+#### Scenario: Export file to USB device fails due to write error
+- **WHEN** user attempts to export a file to USB device but the target path is not writable
+- **THEN** the system SHALL display an error message indicating a write permission error
+
+#### Scenario: Export file to non-existent target directory
+- **WHEN** user attempts to export a file to a target path on the USB device where the directory does not exist
+- **THEN** the system SHALL display an error message indicating the target directory was not found
+
+## ADDED Requirements
+
+### Requirement: User can create target directory during export
 
 The system SHALL allow users to automatically create a non-existent target directory when exporting a file.
 
@@ -23,7 +36,9 @@ The system SHALL allow users to automatically create a non-existent target direc
 - **WHEN** user attempts to export with `createDirs: true`, but a segment of the target path conflicts with an existing file on the MTP device
 - **THEN** the system SHALL display an error message indicating that the path cannot be created due to a file/directory conflict
 
-### New Requirement: Path validation for illegal characters
+### Requirement: Path validation for illegal characters
+
+The system SHALL validate the target path for characters and patterns not supported by MTP devices.
 
 #### Scenario: Export with illegal characters in path
 - **WHEN** user specifies a target path containing illegal characters (`\ : ? * " < > |`)
@@ -33,7 +48,7 @@ The system SHALL allow users to automatically create a non-existent target direc
 - **WHEN** user specifies a target path whose last segment contains a file extension (e.g., `abc/test.jpg`)
 - **THEN** the system SHALL display a warning message: "目标路径的最后一段看起来像文件名，请输入目录路径"
 
-### New Requirement: One-click copy path from USB file browser
+### Requirement: One-click copy path from USB file browser
 
 The system SHALL allow users to copy the current directory path with one click in the USB file browser.
 

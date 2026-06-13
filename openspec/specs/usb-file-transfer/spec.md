@@ -1,5 +1,8 @@
-## ADDED Requirements
+# usb-file-transfer Specification
 
+## Purpose
+Enable file import from and export to connected USB devices, including MTP/AFC (Android/iPhone) and direct-mounted USB storage.
+## Requirements
 ### Requirement: User can import files from USB device
 The system SHALL allow users to import files from a connected USB device into the application's uploads directory.
 
@@ -20,23 +23,18 @@ The system SHALL allow users to import files from a connected USB device into th
 - **THEN** the system SHALL display an error message indicating insufficient disk space
 
 ### Requirement: User can export files to USB device
-The system SHALL allow users to export files from the application to a connected USB device.
+
+The system SHALL validate the target path and handle directory existence correctly during export to USB device.
 
 #### Scenario: Export file to USB device successfully
 - **WHEN** user selects a file from the server file list on the USB page, chooses a target USB device, specifies a target path, and clicks "Export to USB"
-- **THEN** the system SHALL copy the file to the specified path on the USB device and display a success message with the target path
-
-#### Scenario: Export without selecting a USB device
-- **WHEN** user clicks "Export to USB" button but no USB device has been selected
-- **THEN** the system SHALL prompt the user to select a USB device first
-
-#### Scenario: Export file to USB device with insufficient space (non-FUSE filesystem)
-- **WHEN** user attempts to export a file to a non-FUSE USB device (e.g., directly mounted USB storage) that does not have enough free space
-- **THEN** the system SHALL display an error message indicating insufficient space on the USB device
-
-#### Scenario: Export file to USB device on FUSE filesystem (GVFS/AFC/MTP) skips space check
-- **WHEN** user attempts to export a file to a FUSE-based USB device (e.g., iPhone via AFC, Android via MTP) where `getTotalSpace()` returns 0
-- **THEN** the system SHALL skip the `getUsableSpace()` pre-check and attempt the copy directly, relying on `Files.copy()` to report failure via IOException
+- **THEN** the system SHALL:
+  1. Validate the target path does not contain MTP-invalid characters (`\ : ? * " < > |`)
+  2. Validate the target path's last segment does not look like a filename (contains `.` extension)
+  3. Check if the target directory exists on the USB device
+  4. **If directory exists**: copy the file into that directory (appending the original filename)
+  5. **If directory does NOT exist**: return a response with `code: "DIR_NOT_FOUND"` and the target path
+  6. Display a success message with the final target path
 
 #### Scenario: Export file to USB device fails due to write error
 - **WHEN** user attempts to export a file to USB device but the target path is not writable
@@ -45,14 +43,6 @@ The system SHALL allow users to export files from the application to a connected
 #### Scenario: Export file to non-existent target directory
 - **WHEN** user attempts to export a file to a target path on the USB device where the directory does not exist
 - **THEN** the system SHALL display an error message indicating the target directory was not found
-
-#### Scenario: Export file to USB device fails with "No space left on device" on FUSE filesystem
-- **WHEN** user attempts to export a file to a FUSE-based USB device and `Files.copy()` throws an IOException containing "No space left on device"
-- **THEN** the system SHALL display an error message indicating insufficient space on the USB device
-
-#### Scenario: Export file to USB device with target path being an existing directory
-- **WHEN** user specifies a target path that is an existing directory on the USB device (e.g., `/` or `/com.google.chrome.ios`)
-- **THEN** the system SHALL automatically append the original file name to the target directory path and copy the file into that directory
 
 ### Requirement: USB page shows server file list for export
 The system SHALL display the server's file list on the USB page, allowing users to select files for export to a USB device.
@@ -114,19 +104,40 @@ The system SHALL handle FUSE filesystem (GVFS/AFC/MTP) capacity information grac
 - **WHEN** a USB device is detected as a FUSE filesystem (AFC/MTP) and `getTotalSpace()` returns 0
 - **THEN** the system SHALL display the device capacity as "未知" (unknown) instead of showing 0 B
 
-### Implementation Notes (from defects found during testing)
+### Requirement: User can create target directory during export
 
-#### Note: Files.copy() must be used instead of InputStream/OutputStream for FUSE compatibility
-- **Context**: GVFS/AFC (iPhone), MTP, and other FUSE-based filesystems may not support `Files.newInputStream()` or `Files.size()` reliably
-- **Decision**: Use `Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING)` for actual file transfer, as it is more compatible with FUSE filesystems
-- **Trade-off**: `Files.copy()` is an atomic operation and cannot be interrupted mid-transfer. Cancel is only checked before and after the copy, not during.
-- **Progress reporting**: Since `Files.copy()` doesn't provide intermediate progress, the progress jumps from 10% (pre-copy) to 90% (post-copy), then to 100% on completion
+The system SHALL allow users to automatically create a non-existent target directory when exporting a file.
 
-#### Note: TransferTask must remain in activeTransfers for frontend polling
-- **Context**: The frontend polls `/api/usb/status/{taskId}` every 500ms to show progress
-- **Decision**: Do NOT remove the task from `activeTransfers` after completion. Keep it so the frontend can poll and see `status: "done"` with `progress: 100`
-- **Cleanup**: Tasks are naturally evicted as the ConcurrentHashMap is reused for subsequent transfers
+#### Scenario: Export with directory creation succeeds
+- **WHEN** user attempts to export a file, the target directory does not exist, and user confirms with `createDirs: true`
+- **THEN** the system SHALL create the target directory (and any parent directories), then copy the file into it
 
-#### Note: Path resolution for export destination
-- **Context**: Using `Paths.get(mountPoint, targetPath)` can throw exceptions on some filesystems
-- **Decision**: Use `Paths.get(mountPoint).resolve(targetPath).normalize()` instead, with path traversal check (`destPath.startsWith(mountPointPath)`)
+#### Scenario: Export with directory creation fails (path conflict)
+- **WHEN** user attempts to export with `createDirs: true`, but a segment of the target path conflicts with an existing file on the MTP device
+- **THEN** the system SHALL display an error message indicating that the path cannot be created due to a file/directory conflict
+
+### Requirement: Path validation for illegal characters
+
+The system SHALL validate the target path for characters and patterns not supported by MTP devices.
+
+#### Scenario: Export with illegal characters in path
+- **WHEN** user specifies a target path containing illegal characters (`\ : ? * " < > |`)
+- **THEN** the system SHALL display an error message identifying the illegal character and explaining that MTP devices do not support it
+
+#### Scenario: Export with filename-like path (path ends with extension)
+- **WHEN** user specifies a target path whose last segment contains a file extension (e.g., `abc/test.jpg`)
+- **THEN** the system SHALL display a warning message: "目标路径的最后一段看起来像文件名，请输入目录路径"
+
+### Requirement: One-click copy path from USB file browser
+
+The system SHALL allow users to copy the current directory path with one click in the USB file browser.
+
+#### Scenario: Copy directory path successfully
+- **WHEN** user clicks the "Copy Path" button next to a directory entry in the USB file browser
+- **THEN** the system SHALL copy the relative path of that directory to the clipboard and display a brief "已复制" toast notification
+
+## Implementation Notes
+
+- Files.copy() must be used instead of InputStream/OutputStream for FUSE compatibility.
+- TransferTask must remain in activeTransfers for frontend polling.
+- Path resolution for export destination uses resolve().normalize() with path traversal check.

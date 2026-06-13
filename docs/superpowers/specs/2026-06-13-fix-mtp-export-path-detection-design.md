@@ -2,6 +2,8 @@
 comet_change: fix-mtp-export-path-detection
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-06-13-fix-mtp-export-path-detection
+status: final
 ---
 
 # MTP 导出路径检测修复 — 技术设计

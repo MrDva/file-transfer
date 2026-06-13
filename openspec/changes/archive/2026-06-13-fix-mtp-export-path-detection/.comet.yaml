@@ -1,5 +1,5 @@
 workflow: full
-phase: verify
+phase: archive
 context_compression: off
 build_mode: executing-plans
 build_pause: null
@@ -11,11 +11,11 @@ auto_transition: true
 base_ref: c13716846c22b1d2d8c3c9bee49f3c29f6d0f534
 design_doc: docs/superpowers/specs/2026-06-13-fix-mtp-export-path-detection-design.md
 plan: docs/superpowers/plans/2026-06-13-fix-mtp-export-path-detection.md
-verify_result: pending
+verify_result: pass
 verification_report: docs/superpowers/reports/2026-06-13-fix-mtp-export-path-detection-verify.md
-branch_status: pending
+branch_status: handled
 created_at: 2026-06-13
-verified_at: null
-archived: false
+verified_at: 2026-06-13
+archived: true
 handoff_context: openspec/changes/fix-mtp-export-path-detection/.comet/handoff/design-context.json
 handoff_hash: 32429cbaa4c0ecccc506f5ff369b5ff0daf6e4326d5ca3fee20ffe32462077d2

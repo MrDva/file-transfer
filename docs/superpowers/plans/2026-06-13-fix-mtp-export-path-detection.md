@@ -1,3 +1,7 @@
+---
+archived-with: 2026-06-13-fix-mtp-export-path-detection
+status: final
+---
 # MTP 导出路径检测修复 实施计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
