@@ -33,17 +33,16 @@ class BluetoothServiceTest {
     }
 
     @Test
-    @DisplayName("should send file successfully via D-Bus")
+    @DisplayName("should send file successfully via Python D-Bus script")
     void shouldSendFileSuccessfully() throws Exception {
         // Given
         String targetMac = "AA:BB:CC:DD:EE:FF";
         String sourceMac = "00:11:22:33:44:55";
         String filePath = "/tmp/test-file.txt";
-        String sessionPath = "/org/bluez/obex/client/session10";
 
         lenient().when(commandExecutor.getLocalAdapterMac()).thenReturn(sourceMac);
-        lenient().when(commandExecutor.executeGdbusCreateSession(targetMac, sourceMac)).thenReturn(sessionPath);
-        lenient().when(commandExecutor.executeGdbusSendFile(sessionPath, filePath)).thenReturn(true);
+        lenient().when(commandExecutor.executeObexSend(targetMac, sourceMac, filePath))
+                .thenReturn(BluetoothCommandExecutor.ObexSendResult.success());
 
         // When
         BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, filePath);
@@ -71,18 +70,19 @@ class BluetoothServiceTest {
     }
 
     @Test
-    @DisplayName("should return error when CreateSession fails")
-    void shouldErrorWhenCreateSessionFails() throws Exception {
+    @DisplayName("should return error when executeObexSend returns error")
+    void shouldErrorWhenObexSendFails() throws Exception {
         // Given
         String targetMac = "AA:BB:CC:DD:EE:FF";
         String sourceMac = "00:11:22:33:44:55";
+        String filePath = "/tmp/test.txt";
 
         lenient().when(commandExecutor.getLocalAdapterMac()).thenReturn(sourceMac);
-        lenient().when(commandExecutor.executeGdbusCreateSession(targetMac, sourceMac))
-                .thenThrow(new IOException("CreateSession failed: device not supported"));
+        lenient().when(commandExecutor.executeObexSend(targetMac, sourceMac, filePath))
+                .thenReturn(BluetoothCommandExecutor.ObexSendResult.error("该设备不支持蓝牙文件传输（OBEX）。"));
 
         // When
-        BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, "/tmp/test.txt");
+        BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, filePath);
 
         // Then
         Thread.sleep(500);
@@ -91,20 +91,19 @@ class BluetoothServiceTest {
     }
 
     @Test
-    @DisplayName("should return error when SendFile fails")
-    void shouldErrorWhenSendFileFails() throws Exception {
+    @DisplayName("should return error when executeObexSend throws exception")
+    void shouldErrorWhenObexSendThrows() throws Exception {
         // Given
         String targetMac = "AA:BB:CC:DD:EE:FF";
         String sourceMac = "00:11:22:33:44:55";
-        String sessionPath = "/org/bluez/obex/client/session10";
+        String filePath = "/tmp/test.txt";
 
         lenient().when(commandExecutor.getLocalAdapterMac()).thenReturn(sourceMac);
-        lenient().when(commandExecutor.executeGdbusCreateSession(targetMac, sourceMac)).thenReturn(sessionPath);
-        lenient().when(commandExecutor.executeGdbusSendFile(sessionPath, "/tmp/test.txt"))
-                .thenThrow(new IOException("Send failed: file not found"));
+        lenient().when(commandExecutor.executeObexSend(targetMac, sourceMac, filePath))
+                .thenThrow(new RuntimeException("Script execution failed"));
 
         // When
-        BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, "/tmp/test.txt");
+        BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, filePath);
 
         // Then
         Thread.sleep(500);
@@ -113,24 +112,8 @@ class BluetoothServiceTest {
     }
 
     @Test
-    @DisplayName("should return error when gdbus is not available")
-    void shouldErrorWhenGdbusNotAvailable() throws Exception {
-        // Given
-        String targetMac = "AA:BB:CC:DD:EE:FF";
-
-        lenient().when(commandExecutor.getLocalAdapterMac()).thenThrow(new IOException("gdbus tool not available"));
-
-        // When
-        BluetoothService.TransferTask task = bluetoothService.sendFile(targetMac, "/tmp/test.txt");
-
-        // Then
-        Thread.sleep(500);
-        assertEquals("error", task.getStatus());
-    }
-
-    @Test
-    @DisplayName("should create a transfer task")
-    void shouldCancelTransfer() throws Exception {
+    @DisplayName("should create and track a transfer task that errors on MAC failure")
+    void shouldCreateTaskAndErrorOnMacFailure() throws Exception {
         // Given
         String targetMac = "AA:BB:CC:DD:EE:FF";
         lenient().when(commandExecutor.getLocalAdapterMac()).thenThrow(new IOException("slow"));
