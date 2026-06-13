@@ -1,4 +1,9 @@
-## ADDED Requirements
+# file-download Specification
+
+## Purpose
+TBD - created by archiving change lan-file-transfer. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Public file list display
 The system SHALL display a list of all public (non-private) files on the home page, showing file name, size, and upload time.

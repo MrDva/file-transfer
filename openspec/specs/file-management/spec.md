@@ -1,4 +1,9 @@
-## ADDED Requirements
+# file-management Specification
+
+## Purpose
+TBD - created by archiving change lan-file-transfer. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Delete file from file list
 The system SHALL allow users to delete any file from the public file list.

@@ -1,4 +1,9 @@
-## ADDED Requirements
+# file-upload Specification
+
+## Purpose
+TBD - created by archiving change lan-file-transfer. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: User can upload files via web page
 The system SHALL provide a web page where users can upload files through file selection or drag-and-drop.
