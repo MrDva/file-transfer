@@ -1,6 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: D-Bus Session 创建（带 Source/Target 参数）
+The system SHALL use a Python D-Bus script for OBEX file transfer that includes Source and Target parameters in CreateSession.
 
 #### Scenario: Python D-Bus 脚本发送文件
 - **WHEN** 系统调用 sendFile() 进行蓝牙文件发送
@@ -21,6 +22,7 @@
 - **AND** 此时手机端应已完成传输
 
 ### Requirement: 错误处理
+The system SHALL handle all OBEX transfer errors with appropriate error messages and task status updates.
 
 #### Scenario: 本机 MAC 获取失败
 - **WHEN** 系统无法获取本机蓝牙适配器 MAC 地址
@@ -55,6 +57,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Send file to paired Bluetooth device
+The system SHALL use a Python D-Bus script instead of obexctl for Bluetooth file sending, with proper Source/Target parameters and extended timeout.
 
 #### Scenario: 改用 Python D-Bus 脚本发送
 - **WHEN** 底层发送实现从 obexctl 交互式命令改为 Python D-Bus 脚本（scripts/obex-send.py）
