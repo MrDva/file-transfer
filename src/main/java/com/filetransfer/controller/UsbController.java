@@ -126,10 +126,12 @@ public class UsbController {
          * 导出文件到 USB 设备
          */
         @PostMapping("/export")
-        public ResponseEntity<?> exportFile(@RequestBody Map<String, String> request) {
-            String fileId = request.get("fileId");
-            String deviceId = request.get("deviceId");
-            String targetPath = request.get("targetPath");
+        public ResponseEntity<?> exportFile(@RequestBody Map<String, Object> request) {
+            String fileId = (String) request.get("fileId");
+            String deviceId = (String) request.get("deviceId");
+            String targetPath = (String) request.get("targetPath");
+            boolean createDirs = request.get("createDirs") instanceof Boolean
+                    ? (Boolean) request.get("createDirs") : false;
 
             if (fileId == null || deviceId == null || targetPath == null) {
                 return ResponseEntity.badRequest().body(Map.of(
@@ -138,7 +140,7 @@ public class UsbController {
                 ));
             }
 
-            UsbDeviceService.ExportResult result = usbDeviceService.exportFile(fileId, deviceId, targetPath);
+            UsbDeviceService.ExportResult result = usbDeviceService.exportFile(fileId, deviceId, targetPath, createDirs);
             if (result.isSuccess()) {
                 Map<String, Object> response = new HashMap<>();
                 response.put("success", true);
@@ -146,10 +148,16 @@ public class UsbController {
                 response.put("taskId", result.getTaskId());
                 return ResponseEntity.ok(response);
             } else {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "success", false,
-                        "message", result.getMessage()
-                ));
+                Map<String, Object> errorResponse = new HashMap<>();
+                errorResponse.put("success", false);
+                errorResponse.put("message", result.getMessage());
+                if (result.getCode() != null) {
+                    errorResponse.put("code", result.getCode());
+                }
+                if (result.getPath() != null) {
+                    errorResponse.put("path", result.getPath());
+                }
+                return ResponseEntity.badRequest().body(errorResponse);
             }
         }
 
