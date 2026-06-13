@@ -127,9 +127,10 @@ public class BluetoothService {
     }
 
     /**
-     * Send a file to a Bluetooth device using obexctl.
-     * Flow: obexctl -> connect <mac> -> send <file>
-     * Both commands are executed in a single obexctl session.
+     * Send a file to a Bluetooth device via Python D-Bus script (single connection).
+     * Flow:
+     * 1. Get local adapter MAC address
+     * 2. Call obex-send.py which handles CreateSession + SendFile in one connection
      */
     public TransferTask sendFile(String macAddress, String filePath) {
         TransferTask task = new TransferTask(
@@ -147,71 +148,33 @@ public class BluetoothService {
 
                 log.info("Sending file {} to device {}", filePath, macAddress);
 
-                // Execute connect + send in a single obexctl session
-                // obexctl requires interactive mode: connect first, then send
-                task.setProgress(20);
-                log.info("Connecting to device {} and sending file via obexctl...", macAddress);
-                List<String> output = commandExecutor.executeObexctl(
-                        "connect " + macAddress,
-                        "send " + filePath
-                );
+                // Step 1: Get local adapter MAC address
+                task.setProgress(10);
+                String sourceMac = commandExecutor.getLocalAdapterMac();
+                log.info("Local adapter MAC: {}", sourceMac);
 
-                // Analyze output for success/failure
-                boolean hasSession = false;
-                boolean hasComplete = false;
-                boolean hasError = false;
-                boolean hasClientProxyError = false;
-                boolean hasNoSessionError = false;
-                for (String line : output) {
-                    String trimmed = line.trim();
-                    if (trimmed.contains("Session") || trimmed.contains("session")) {
-                        hasSession = true;
-                    }
-                    if (trimmed.contains("Complete") || trimmed.contains("complete")) {
-                        hasComplete = true;
-                    }
-                    if (trimmed.contains("Error") || trimmed.contains("Failed") || trimmed.contains("failed")) {
-                        hasError = true;
-                    }
-                    if (trimmed.contains("Client proxy not available")) {
-                        hasClientProxyError = true;
-                    }
-                    if (trimmed.contains("No default session available")) {
-                        hasNoSessionError = true;
-                    }
-                }
+                // Step 2: Execute Python D-Bus script (CreateSession + SendFile in one connection)
+                task.setProgress(30);
+                log.info("Executing OBEX send via Python D-Bus script to {} with source={}", macAddress, sourceMac);
+                BluetoothCommandExecutor.ObexSendResult result = commandExecutor.executeObexSend(macAddress, sourceMac, filePath);
 
-                if (hasComplete && !hasError) {
+                if (result.isSuccess()) {
                     task.setStatus("done");
                     task.setProgress(100);
                     log.info("File sent successfully to {}", macAddress);
-                } else if (hasError || hasClientProxyError || hasNoSessionError) {
-                    String errorMsg;
-                    if (hasClientProxyError) {
-                        errorMsg = "该设备不支持蓝牙文件传输（OBEX）。iPhone 用户请使用局域网（Wi-Fi）传输，或开启 iPhone 个人热点后重试。";
-                    } else if (hasNoSessionError) {
-                        errorMsg = "无法与设备建立蓝牙 OBEX 会话，请确保设备支持蓝牙文件接收。";
-                    } else {
-                        errorMsg = "蓝牙文件传输失败: " + String.join("; ", output);
-                    }
-                    task.setStatus("error");
-                    task.setErrorMessage(errorMsg);
-                    log.warn("File transfer failed to {}: {}", macAddress, errorMsg);
-                } else if (!hasSession) {
-                    // No session created - device likely doesn't support OBEX
-                    task.setStatus("error");
-                    task.setErrorMessage("该设备不支持蓝牙文件传输（OBEX），请使用局域网（Wi-Fi）传输。");
-                    log.warn("Device {} does not support OBEX file transfer", macAddress);
                 } else {
-                    // Session created but no clear completion - assume success
-                    task.setStatus("done");
-                    task.setProgress(100);
-                    log.info("File sent to {} (assumed success, output: {})", macAddress, output);
+                    task.setStatus("error");
+                    task.setErrorMessage(result.getErrorMessage());
+                    log.warn("File transfer failed to {}: {}", macAddress, result.getErrorMessage());
                 }
 
+            } catch (IOException | InterruptedException e) {
+                task.setStatus("error");
+                task.setErrorMessage("无法获取本机蓝牙适配器地址");
+                log.warn("File transfer failed to {}: {}", macAddress, e.getMessage());
             } catch (Exception e) {
                 task.setStatus("error");
-                task.setErrorMessage(e.getMessage());
+                task.setErrorMessage("蓝牙文件传输失败: " + e.getMessage());
                 log.error("File transfer error: {}", e.getMessage());
             }
         }, "bt-send-" + task.getTaskId());
@@ -238,7 +201,8 @@ public class BluetoothService {
         }
 
         try {
-            commandExecutor.execute("pkill", "-f", "obexctl");
+            // Try to cancel any ongoing OBEX send script
+            commandExecutor.execute("pkill", "-f", "obex-send.py");
             task.setStatus("cancelled");
             task.setProgress(0);
             return true;
