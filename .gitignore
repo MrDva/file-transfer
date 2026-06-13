@@ -33,3 +33,6 @@ Thumbs.db          # Windows 缩略图缓存[reference:30]
 uploads/
 target/
 data/
+./cline/
+./clinerules/
+./comet
