@@ -156,8 +156,57 @@
                 </div>
             </div>
 
+            <!-- 导出路径模态框 -->
+            <div class="modal fade" id="exportPathModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">📤 导出到 USB 设备</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label for="exportTargetPath" class="form-label">目标路径</label>
+                                <input type="text" class="form-control" id="exportTargetPath"
+                                       placeholder="输入路径，如：内部存储设备/Documents">
+                                <div id="pathValidationHint" class="form-text"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">支持的设备</label>
+                                <p class="text-muted small mb-0" id="exportDeviceInfo">请选择一个 USB 设备</p>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-primary" id="confirmExportBtn">导出</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 目录不存在确认模态框 -->
+            <div class="modal fade" id="dirNotFoundModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">📂 目录不存在</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>目标目录 <strong id="dirNotFoundPath"></strong> 不存在。</p>
+                            <p>是否自动创建该目录？</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-primary" id="confirmCreateDirBtn">创建目录并导出</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 传输进度区域 -->
             <div class="card" id="transferCard" style="display:none;">
+
                 <div class="card-header">
                     <h5 class="mb-0">📊 传输进度</h5>
                 </div>
@@ -379,7 +428,10 @@
                             <td>${time}</td>
                             <td>
                                 ${file.directory
-                                    ? `<button class="btn btn-sm btn-outline-primary enter-dir-btn" data-path="${file.path}">📂 打开</button>`
+                                    ? `<div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary enter-dir-btn" data-path="${file.path}">📂 打开</button>
+                                        <button class="btn btn-outline-secondary copy-path-btn" data-path="${file.path}" title="复制路径">📋</button>
+                                       </div>`
                                     : `<button class="btn btn-sm btn-success import-btn" data-path="${file.path}" data-name="${file.name}">📥 导入</button>`
                                 }
                             </td>
@@ -389,6 +441,9 @@
                         if (file.directory) {
                             tr.querySelector('.enter-dir-btn').addEventListener('click', function() {
                                 browseFiles(deviceId, this.dataset.path);
+                            });
+                            tr.querySelector('.copy-path-btn').addEventListener('click', function() {
+                                copyDirectoryPath(this.dataset.path);
                             });
                             tr.querySelector('td:first-child').style.cursor = 'pointer';
                             tr.querySelector('td:first-child').addEventListener('dblclick', function() {
@@ -519,17 +574,119 @@
             `;
         }
 
-        // 导出文件到 USB 设备
+        // 复制目录路径到剪贴板
+        function copyDirectoryPath(path) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(path).then(() => {
+                    // 显示短暂提示
+                    const toast = document.createElement('div');
+                    toast.className = 'position-fixed bottom-0 end-0 p-3';
+                    toast.style.zIndex = '9999';
+                    toast.innerHTML = '<div class="toast show align-items-center text-bg-success border-0"><div class="d-flex"><div class="toast-body">已复制</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div></div>';
+                    document.body.appendChild(toast);
+                    setTimeout(() => { toast.remove(); }, 2000);
+                }).catch(() => {
+                    fallbackCopyPath(path);
+                });
+            } else {
+                fallbackCopyPath(path);
+            }
+        }
+
+        function fallbackCopyPath(path) {
+            const textarea = document.createElement('textarea');
+            textarea.value = path;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                alert('已复制: ' + path);
+            } catch (e) {
+                alert('复制失败，请手动复制: ' + path);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // 路径校验客户端提示
+        function validatePathClientSide(path) {
+            const hint = document.getElementById('pathValidationHint');
+            if (!path || path.trim() === '' || path.trim() === '/') {
+                hint.className = 'form-text text-muted';
+                hint.textContent = '留空则使用根目录';
+                return true;
+            }
+            const invalidChars = ['\\', ':', '?', '*', '"', '<', '>', '|'];
+            for (const c of invalidChars) {
+                if (path.includes(c)) {
+                    hint.className = 'form-text text-danger';
+                    hint.textContent = `路径包含非法字符 '${c}'，MTP 设备不支持该字符`;
+                    return false;
+                }
+            }
+            const segments = path.split('/').filter(s => s);
+            for (const seg of segments) {
+                if (seg.endsWith('.') || seg.endsWith(' ')) {
+                    hint.className = 'form-text text-warning';
+                    hint.textContent = '路径段不能以空格或点号结尾';
+                    return false;
+                }
+            }
+            const lastName = segments[segments.length - 1];
+            if (lastName && lastName.includes('.') && !lastName.startsWith('.')) {
+                hint.className = 'form-text text-warning';
+                hint.textContent = '目标路径的最后一段看起来像文件名，请输入目录路径';
+                return false;
+            }
+            hint.className = 'form-text text-success';
+            hint.textContent = '路径格式正确';
+            return true;
+        }
+
+        let pendingExportFileId = null;
+        let pendingExportFileName = null;
+
+        // 打开导出路径模态框
         function exportToUsb(fileId, fileName) {
             if (!selectedDeviceId) {
                 alert('请先选择一个 USB 设备');
                 return;
             }
 
-            const targetPath = prompt('请输入导出到 USB 设备的目标路径（留空则使用根目录）:', '/');
-            if (targetPath === null) return;
+            pendingExportFileId = fileId;
+            pendingExportFileName = fileName;
 
-            const finalPath = targetPath.trim() || '/';
+            const modal = new bootstrap.Modal(document.getElementById('exportPathModal'));
+            document.getElementById('exportTargetPath').value = '';
+            document.getElementById('pathValidationHint').className = 'form-text text-muted';
+            document.getElementById('pathValidationHint').textContent = '留空则使用根目录';
+            document.getElementById('exportDeviceInfo').textContent = `USB 设备已选择`;
+            modal.show();
+        }
+
+        // 路径输入实时校验
+        document.getElementById('exportTargetPath').addEventListener('input', function() {
+            validatePathClientSide(this.value);
+        });
+
+        // 确认导出按钮
+        document.getElementById('confirmExportBtn').addEventListener('click', function() {
+            const pathInput = document.getElementById('exportTargetPath');
+            const finalPath = pathInput.value.trim() || '/';
+
+            // 最后一次校验
+            if (!validatePathClientSide(pathInput.value)) {
+                return;
+            }
+
+            // 关闭模态框
+            const exportModal = bootstrap.Modal.getInstance(document.getElementById('exportPathModal'));
+            if (exportModal) exportModal.hide();
+
+            // 执行导出
+            const fileId = pendingExportFileId;
+            const fileName = pendingExportFileName;
 
             const transferCard = document.getElementById('transferCard');
             transferCard.style.display = 'block';
@@ -564,6 +721,14 @@
                     } else {
                         showExportSuccess(fileName, finalPath);
                     }
+                } else if (data.code === 'DIR_NOT_FOUND') {
+                    // 目录不存在，弹出确认对话框
+                    document.getElementById('dirNotFoundPath').textContent = data.path || finalPath;
+                    document.getElementById('confirmCreateDirBtn').dataset.fileId = fileId;
+                    document.getElementById('confirmCreateDirBtn').dataset.fileName = fileName;
+                    document.getElementById('confirmCreateDirBtn').dataset.targetPath = finalPath;
+                    const dirModal = new bootstrap.Modal(document.getElementById('dirNotFoundModal'));
+                    dirModal.show();
                 } else {
                     showTransferError(data.message);
                 }
@@ -571,7 +736,60 @@
             .catch(error => {
                 showTransferError(error.message);
             });
-        }
+        });
+
+        // 确认创建目录并重新导出
+        document.getElementById('confirmCreateDirBtn').addEventListener('click', function() {
+            const fileId = this.dataset.fileId;
+            const fileName = this.dataset.fileName;
+            const targetPath = this.dataset.targetPath;
+
+            // 关闭目录不存在模态框
+            const dirModal = bootstrap.Modal.getInstance(document.getElementById('dirNotFoundModal'));
+            if (dirModal) dirModal.hide();
+
+            const transferCard = document.getElementById('transferCard');
+            transferCard.style.display = 'block';
+            document.getElementById('transferFileName').textContent = `正在导出: ${fileName}`;
+            document.getElementById('transferProgressBar').style.width = '0%';
+            document.getElementById('transferPercent').textContent = '0%';
+            document.getElementById('transferProgressBar').classList.remove('bg-success', 'bg-danger');
+            document.getElementById('transferProgressBar').classList.add('progress-bar-animated');
+            document.getElementById('cancelTransferBtn').disabled = false;
+
+            fetch('/api/usb/export', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fileId: fileId,
+                    deviceId: selectedDeviceId,
+                    targetPath: targetPath,
+                    createDirs: true
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentTaskId = data.taskId;
+                    if (data.taskId) {
+                        pollTransferProgress(data.taskId, function(success, errorMsg) {
+                            if (success) {
+                                showExportSuccess(fileName, targetPath);
+                            } else {
+                                showTransferError(errorMsg || '导出失败');
+                            }
+                        });
+                    } else {
+                        showExportSuccess(fileName, targetPath);
+                    }
+                } else {
+                    showTransferError(data.message);
+                }
+            })
+            .catch(error => {
+                showTransferError(error.message);
+            });
+        });
 
         function showExportSuccess(fileName, targetPath) {
             document.getElementById('transferProgressBar').style.width = '100%';
