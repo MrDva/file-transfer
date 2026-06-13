@@ -54,13 +54,4 @@ The system SHALL handle all OBEX transfer errors with appropriate error messages
 - **THEN** 系统 SHALL 设置任务状态为 "error"
 - **AND** 系统 SHALL 返回包含具体错误信息的消息
 
-## MODIFIED Requirements
 
-### Requirement: Send file to paired Bluetooth device
-The system SHALL use a Python D-Bus script instead of obexctl for Bluetooth file sending, with proper Source/Target parameters and extended timeout.
-
-#### Scenario: 改用 Python D-Bus 脚本发送
-- **WHEN** 底层发送实现从 obexctl 交互式命令改为 Python D-Bus 脚本（scripts/obex-send.py）
-- **THEN** 在 CreateSession 时传入 Source（本机蓝牙 MAC 地址）和 Target（'opp'）参数
-- **AND** 通过保持 D-Bus 连接存活确保 obexd 不会取消 session
-- **AND** Java 调用超时改为 150 秒（原 30 秒超时不足）
