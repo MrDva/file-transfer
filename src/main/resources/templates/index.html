@@ -248,14 +248,14 @@
         });
 
         function escapeHtml(unsafe) {
-            const charMap = {
-                '&': '&',
-                '<': '<',
-                '>': '>',
-                '"': '"',
-                "'": '&#039;'
+            const map = {
+                '&': '\x26amp;',
+                '<': '\x26lt;',
+                '>': '\x26gt;',
+                '"': '\x26quot;',
+                "'": '\x26#x27;'
             };
-            return unsafe.replace(/[&<>"']/g, function(m) { return charMap[m]; });
+            return unsafe.replace(/[&<>"']/g, function(m) { return map[m]; });
         }
     </script>
 </body>
