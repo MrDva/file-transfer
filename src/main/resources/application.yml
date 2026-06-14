@@ -29,6 +29,7 @@ spring:
 # Custom config
 file:
   upload-dir: ./uploads
+  preview-max-size: 10485760
 
 # Bluetooth config
 bluetooth:
