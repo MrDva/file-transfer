@@ -2,6 +2,8 @@
 comet_change: add-file-preview
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-07-04-add-file-preview
+status: final
 ---
 
 # 文件预览功能 — Design Doc
