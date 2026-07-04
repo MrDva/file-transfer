@@ -29,7 +29,11 @@
         .delete-btn {
             cursor: pointer;
         }
+        @media (max-width: 768px) {
+            .btn-lg { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+        }
     </style>
+
 </head>
 <body>
     <div class="container py-4">
@@ -39,12 +43,13 @@
                     <h1 class="display-6">📁 局域网文件传输</h1>
                     <p class="text-muted mb-0">在同一局域网内，任何设备打开此页面即可上传和下载文件</p>
                 </div>
-                <div>
-                    <a href="/bluetooth" class="btn btn-outline-primary btn-lg me-2">📶 蓝牙</a>
-                    <a href="/usb" class="btn btn-outline-info btn-lg me-2">🔌 USB</a>
-                    <a href="/chat" class="btn btn-outline-success btn-lg me-2">💬 聊天</a>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/bluetooth" class="btn btn-outline-primary btn-lg">📶 蓝牙</a>
+                    <a href="/usb" class="btn btn-outline-info btn-lg">🔌 USB</a>
+                    <a href="/chat" class="btn btn-outline-success btn-lg">💬 聊天</a>
                     <a href="/upload" class="btn btn-primary btn-lg">📤 上传文件</a>
                 </div>
+
             </div>
         </header>
 
@@ -79,15 +84,18 @@
                                     <td th:text="${fileSizeFormatter.format(file.fileSize)}">1.5 MB</td>
                                     <td th:text="${#temporals.format(file.createdAt, 'yyyy-MM-dd HH:mm')}">2024-01-01 12:00</td>
                                     <td>
-                                        <button class="btn btn-sm btn-info me-1 preview-btn"
-                                                th:data-id="${file.id}"
-                                                th:data-name="${file.originalName}"
-                                                th:data-type="${file.contentType}">👁️ 预览</button>
-                                        <a th:href="@{'/api/files/' + ${file.id}}" class="btn btn-sm btn-success me-1">📥 下载</a>
-                                        <button class="btn btn-sm btn-outline-danger delete-btn"
-                                                th:data-id="${file.id}"
-                                                th:data-name="${file.originalName}">🗑️ 删除</button>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <button class="btn btn-sm btn-info preview-btn"
+                                                    th:data-id="${file.id}"
+                                                    th:data-name="${file.originalName}"
+                                                    th:data-type="${file.contentType}">👁️ 预览</button>
+                                            <a th:href="@{'/api/files/' + ${file.id}}" class="btn btn-sm btn-success">📥 下载</a>
+                                            <button class="btn btn-sm btn-outline-danger delete-btn"
+                                                    th:data-id="${file.id}"
+                                                    th:data-name="${file.originalName}">🗑️ 删除</button>
+                                        </div>
                                     </td>
+
                                 </tr>
                             </tbody>
                         </table>
