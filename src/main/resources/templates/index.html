@@ -31,8 +31,24 @@
         }
         @media (max-width: 768px) {
             .btn-lg { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+            .file-icon { font-size: 1.2rem; margin-right: 6px; }
+            .desktop-table { display: none; }
+            .mobile-file-card { display: block; }
+            .mobile-file-card .card { margin-bottom: 0.5rem; }
+            .mobile-file-card .card-body { padding: 0.6rem 0.75rem; }
+            .mobile-file-card .file-name { font-size: 0.9rem; font-weight: 500; }
+            .mobile-file-card .file-meta { font-size: 0.75rem; color: #6c757d; }
+            .mobile-file-card .btn-group-mobile .btn {
+                font-size: 0.75rem;
+                padding: 0.2rem 0.5rem;
+            }
         }
+        @media (min-width: 769px) {
+            .mobile-file-card { display: none; }
+        }
+
     </style>
+
 
 </head>
 <body>
@@ -65,7 +81,30 @@
                     <p>暂无文件，点击右上角"上传文件"开始分享</p>
                 </div>
                 <div th:unless="${#lists.isEmpty(files)}">
-                    <div class="table-responsive">
+                    <!-- 手机端：卡片式文件列表 -->
+                    <div class="mobile-file-card">
+                        <div th:each="file : ${files}" class="card">
+                            <div class="card-body">
+                                <div class="file-name">📄 <span th:text="${file.originalName}">filename</span></div>
+                                <div class="file-meta d-flex justify-content-between mt-1">
+                                    <span th:text="${fileSizeFormatter.format(file.fileSize)}">1.5 MB</span>
+                                    <span th:text="${#temporals.format(file.createdAt, 'yyyy-MM-dd HH:mm')}">2024-01-01 12:00</span>
+                                </div>
+                                <div class="btn-group-mobile d-flex gap-1 mt-2">
+                                    <button class="btn btn-sm btn-info flex-fill preview-btn"
+                                            th:data-id="${file.id}"
+                                            th:data-name="${file.originalName}"
+                                            th:data-type="${file.contentType}">👁️ 预览</button>
+                                    <a th:href="@{'/api/files/' + ${file.id}}" class="btn btn-sm btn-success flex-fill">📥 下载</a>
+                                    <button class="btn btn-sm btn-outline-danger flex-fill delete-btn"
+                                            th:data-id="${file.id}"
+                                            th:data-name="${file.originalName}">🗑️ 删除</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 桌面端：表格文件列表 -->
+                    <div class="table-responsive desktop-table">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
