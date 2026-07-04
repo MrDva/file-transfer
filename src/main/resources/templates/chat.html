@@ -228,8 +228,9 @@
                 padding: 10px;
             }
             .message {
-                max-width: 85%;
+                max-width: 90%;
             }
+
             .input-area {
                 padding: 8px 10px;
             }
@@ -241,7 +242,12 @@
         .menu-toggle {
             display: none;
         }
+        @supports (padding: env(safe-area-inset-bottom)) {
+            .input-area { padding-bottom: calc(15px + env(safe-area-inset-bottom)) !important; }
+            .nav-bar { padding-top: env(safe-area-inset-top); }
+        }
     </style>
+
 </head>
 <body>
     <div class="nav-bar d-flex align-items-center justify-content-between">
@@ -654,10 +660,14 @@
                     document.body.style.position = '';
                     document.body.style.top = '';
                     document.body.style.width = '';
-                    document.querySelector('.nav-bar').style.position = '';
-                    document.querySelector('.nav-bar').style.top = '';
-                    document.querySelector('.nav-bar').style.zIndex = '';
+                    const navBar = document.querySelector('.nav-bar');
+                    navBar.style.position = '';
+                    navBar.style.top = '';
+                    navBar.style.zIndex = '';
+                    // Force reflow for iOS Safari to recalculate layout
+                    document.body.style.overflow = '';
                 }
+
             });
             // Focus input: scroll it into view on mobile
             document.getElementById('messageInput').addEventListener('focus', () => {
