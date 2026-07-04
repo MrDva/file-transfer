@@ -2,6 +2,7 @@
 change: add-chat-functionality
 design-doc: docs/superpowers/specs/2026-07-04-add-chat-functionality-design.md
 base-ref: 1a59cea82378ee344876f73ba4bc5428565e37da
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 # 文字通信功能实施计划
@@ -14,6 +15,7 @@ base-ref: 1a59cea82378ee344876f73ba4bc5428565e37da
 
 **Tech Stack:** Spring Boot 3.2.5, JPA/H2, SSE (SseEmitter), Bootstrap 5 + vanilla JS
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ## 文件清单
@@ -36,6 +38,7 @@ base-ref: 1a59cea82378ee344876f73ba4bc5428565e37da
 |------|---------|
 | `src/main/resources/templates/index.html` | 添加浮动聊天框 UI + 聊天 js 脚本 |
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 1: 创建 RegisteredDevice 实体
@@ -94,6 +97,7 @@ git add src/main/java/com/filetransfer/model/RegisteredDevice.java
 git commit -m "feat(chat): add RegisteredDevice entity"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 2: 创建 ChatMessage 实体
@@ -171,6 +175,7 @@ git add src/main/java/com/filetransfer/model/ChatMessage.java
 git commit -m "feat(chat): add ChatMessage entity"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 3: 创建 RegisteredDeviceRepository
@@ -207,6 +212,7 @@ git add src/main/java/com/filetransfer/repository/RegisteredDeviceRepository.jav
 git commit -m "feat(chat): add RegisteredDeviceRepository"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 4: 创建 ChatMessageRepository（含分页查询）
@@ -260,6 +266,7 @@ git add src/main/java/com/filetransfer/repository/ChatMessageRepository.java
 git commit -m "feat(chat): add ChatMessageRepository with pagination queries"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 5: 创建 SseEmitterManager（SSE 推送管理）
@@ -371,6 +378,7 @@ git add src/main/java/com/filetransfer/service/SseEmitterManager.java
 git commit -m "feat(chat): add SseEmitterManager for SSE push management"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 6: 创建 ChatService
@@ -512,6 +520,7 @@ git add src/main/java/com/filetransfer/service/ChatService.java
 git commit -m "feat(chat): add ChatService with send, query, register, heartbeat"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 7: 创建 ChatController（完整 API）
@@ -681,6 +690,7 @@ git add src/main/java/com/filetransfer/controller/ChatController.java
 git commit -m "feat(chat): add ChatController with all chat REST API endpoints"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 8: 前端 — 添加浮动聊天框 UI 到 index.html
@@ -1350,6 +1360,7 @@ git add src/main/resources/templates/index.html
 git commit -m "feat(chat): add floating chat box UI and JS to index page"
 ```
 
+archived-with: 2026-07-04-add-chat-functionality
 ---
 
 ### Task 9: Build 并验证

@@ -2,6 +2,8 @@
 comet_change: add-chat-functionality
 role: technical-design
 canonical_spec: openspec
+archived-with: 2026-07-04-add-chat-functionality
+status: final
 ---
 
 # Design Doc: 文字通信功能
