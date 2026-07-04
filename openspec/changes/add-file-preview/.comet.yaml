@@ -1,12 +1,12 @@
 workflow: full
-phase: build
+phase: verify
 context_compression: off
 build_mode: executing-plans
 build_pause: null
 subagent_dispatch: null
 tdd_mode: direct
 isolation: branch
-verify_mode: null
+verify_mode: full
 auto_transition: true
 base_ref: b071c1ac26bcc08d65a0c9011354c5ede2aba466
 design_doc: docs/superpowers/specs/2026-06-13-add-file-preview-design.md
