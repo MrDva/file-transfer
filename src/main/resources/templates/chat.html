@@ -410,8 +410,13 @@
         // ===================== Load Messages =====================
         function clearMessages() {
             const area = document.getElementById('messagesArea');
+            const emptyChat = document.getElementById('emptyChat');
             area.innerHTML = '';
-            document.getElementById('emptyChat').style.display = 'none';
+            // Re-attach emptyChat (innerHTML removed it) and hide it
+            if (emptyChat) {
+                emptyChat.style.display = 'none';
+                area.appendChild(emptyChat);
+            }
         }
 
         function showEmptyHint() {
@@ -489,15 +494,32 @@
 
             const targetDeviceId = STATE.currentChat === 'public' ? null : STATE.currentChat;
 
+            const msg = {
+                senderDeviceId: STATE.deviceId,
+                senderAlias: STATE.alias,
+                content: content,
+                targetDeviceId: targetDeviceId
+            };
+
+            // Optimistic update: show message immediately
+            const isPrivate = targetDeviceId !== null;
+            const tempMsg = {
+                id: 'temp-' + Date.now(),
+                senderDeviceId: STATE.deviceId,
+                senderAlias: STATE.alias,
+                content: content,
+                messageType: isPrivate ? 'private' : 'public',
+                targetDeviceId: targetDeviceId,
+                createdAt: new Date().toISOString()
+            };
+            document.getElementById('emptyChat').style.display = 'none';
+            appendMessage(tempMsg, true);
+            document.getElementById('messagesArea').scrollTop = document.getElementById('messagesArea').scrollHeight;
+
             fetch('/api/chat/send', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    senderDeviceId: STATE.deviceId,
-                    senderAlias: STATE.alias,
-                    content: content,
-                    targetDeviceId: targetDeviceId
-                })
+                body: JSON.stringify(msg)
             }).catch(err => console.warn('Send failed:', err));
 
             input.value = '';
