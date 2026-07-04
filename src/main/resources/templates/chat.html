@@ -11,16 +11,25 @@
             --message-self: #d9fdd3;
             --message-other: white;
         }
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
         body {
             background: var(--chat-bg);
-            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
             overflow: hidden;
         }
         .chat-container {
             display: flex;
-            height: calc(100vh - 60px);
+            flex: 1;
+            min-height: 0;
             max-width: 1200px;
             margin: 0 auto;
+            width: 100%;
         }
         .sidebar {
             width: 280px;
@@ -214,6 +223,19 @@
             }
             .menu-toggle {
                 display: block !important;
+            }
+            .messages-area {
+                padding: 10px;
+            }
+            .message {
+                max-width: 85%;
+            }
+            .input-area {
+                padding: 8px 10px;
+            }
+            .nav-bar {
+                padding: 6px 10px;
+                font-size: 0.9rem;
             }
         }
         .menu-toggle {
@@ -610,6 +632,40 @@
             this.style.height = 'auto';
             this.style.height = Math.min(this.scrollHeight, 100) + 'px';
         });
+
+        // ===================== Mobile Keyboard Fix =====================
+        // On mobile, when keyboard opens, adjust layout height to keep input visible
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', () => {
+                const vv = window.visualViewport;
+                const diff = window.innerHeight - vv.height;
+                if (diff > 0) {
+                    // Keyboard is open - offset nav bar out of view, keep input visible
+                    document.body.style.height = vv.height + 'px';
+                    document.body.style.position = 'fixed';
+                    document.body.style.top = '0';
+                    document.body.style.width = '100%';
+                    document.querySelector('.nav-bar').style.position = 'fixed';
+                    document.querySelector('.nav-bar').style.top = '-' + diff + 'px';
+                    document.querySelector('.nav-bar').style.zIndex = '50';
+                } else {
+                    // Keyboard closed - restore
+                    document.body.style.height = '';
+                    document.body.style.position = '';
+                    document.body.style.top = '';
+                    document.body.style.width = '';
+                    document.querySelector('.nav-bar').style.position = '';
+                    document.querySelector('.nav-bar').style.top = '';
+                    document.querySelector('.nav-bar').style.zIndex = '';
+                }
+            });
+            // Focus input: scroll it into view on mobile
+            document.getElementById('messageInput').addEventListener('focus', () => {
+                setTimeout(() => {
+                    document.getElementById('messageInput').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 300);
+            });
+        }
     </script>
 </body>
 </html>
