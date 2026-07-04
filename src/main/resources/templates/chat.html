@@ -181,17 +181,36 @@
             border-radius: 10px;
             padding: 2px 8px;
         }
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 99;
+        }
+        .sidebar-overlay.show {
+            display: block;
+        }
         @media (max-width: 768px) {
             .sidebar {
-                width: 100%;
+                width: 85%;
+                max-width: 320px;
                 position: fixed;
                 z-index: 100;
                 height: 100%;
-                transition: transform 0.3s;
+                transition: transform 0.3s ease;
                 transform: translateX(-100%);
+                left: 0;
+                top: 0;
             }
             .sidebar.open {
                 transform: translateX(0);
+            }
+            .sidebar-open .sidebar-overlay {
+                display: block;
             }
             .menu-toggle {
                 display: block !important;
@@ -214,6 +233,9 @@
             <span id="myAliasDisplay" class="text-muted small"></span>
         </div>
     </div>
+
+    <!-- Sidebar overlay for mobile -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
     <div class="chat-container">
         <!-- Sidebar -->
@@ -397,6 +419,7 @@
             if (publicItem) publicItem.classList.add('active');
             document.getElementById('chatHeader').innerHTML = '<h6 class="mb-0">📢 公共聊天</h6><small class="text-muted">所有在线设备可见</small>';
             loadPublicMessages();
+            closeSidebar();
         }
 
         function selectPrivateChat(deviceId, alias) {
@@ -405,6 +428,7 @@
             document.querySelector(`[data-device-id="${deviceId}"]`)?.classList.add('active');
             document.getElementById('chatHeader').innerHTML = `<h6 class="mb-0">💬 与 ${escapeHtml(alias)}</h6><small class="text-muted">私聊</small>`;
             loadPrivateMessages(deviceId);
+            closeSidebar();
         }
 
         // ===================== Load Messages =====================
@@ -573,6 +597,12 @@
 
         function toggleSidebar() {
             document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        }
+
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('sidebarOverlay').classList.remove('show');
         }
 
         // Auto-resize textarea
