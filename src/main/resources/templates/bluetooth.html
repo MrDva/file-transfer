@@ -31,7 +31,12 @@
         .source-badge {
             font-size: 0.75rem;
         }
+        @media (max-width: 768px) {
+            .device-card { padding: 8px; }
+            .status-badge { font-size: 0.7rem; }
+        }
     </style>
+
 </head>
 <body>
     <div class="container py-4">
@@ -107,8 +112,9 @@
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-6 col-12">
                             <label class="form-label">选择文件</label>
+
                             <select class="form-select" id="fileSelect">
                                 <option value="">-- 请选择文件 --</option>
                                 <option th:each="file : ${allFiles}"
@@ -117,8 +123,9 @@
                                 </option>
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4 col-12">
                             <label class="form-label">目标设备</label>
+
                             <select class="form-select" id="deviceSelect">
                                 <option value="">-- 请选择设备 --</option>
                                 <option th:each="device : ${pairedDevices}"
@@ -127,8 +134,9 @@
                                 </option>
                             </select>
                         </div>
-                        <div class="col-md-2 d-flex align-items-end">
+                        <div class="col-md-2 col-12 d-flex align-items-end">
                             <button class="btn btn-primary w-100" onclick="sendFile()">📤 发送</button>
+
                         </div>
                     </div>
                     <div class="mt-3">
