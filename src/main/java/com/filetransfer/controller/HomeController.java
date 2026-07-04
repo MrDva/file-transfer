@@ -30,4 +30,9 @@ public class HomeController {
     public String uploadPage() {
         return "upload";
     }
+
+    @GetMapping("/chat")
+    public String chatPage() {
+        return "chat";
+    }
 }

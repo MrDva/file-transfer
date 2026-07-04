@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天 - 局域网文件传输</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --chat-bg: #f0f2f5;
+            --message-self: #d9fdd3;
+            --message-other: white;
+        }
+        body {
+            background: var(--chat-bg);
+            height: 100vh;
+            overflow: hidden;
+        }
+        .chat-container {
+            display: flex;
+            height: calc(100vh - 60px);
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .sidebar {
+            width: 280px;
+            background: white;
+            border-right: 1px solid #dee2e6;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        .sidebar-header {
+            padding: 15px;
+            border-bottom: 1px solid #dee2e6;
+            background: #f8f9fa;
+        }
+        .device-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .device-item {
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+        .device-item:hover {
+            background: #e9ecef;
+        }
+        .device-item.active {
+            background: #0d6efd;
+            color: white;
+        }
+        .device-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .device-status.online { background: #198754; }
+        .device-status.offline { background: #adb5bd; }
+
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+        .chat-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #dee2e6;
+            background: #f8f9fa;
+        }
+        .messages-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: var(--chat-bg);
+        }
+        .message {
+            max-width: 70%;
+            margin-bottom: 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            word-wrap: break-word;
+            position: relative;
+        }
+        .message.self {
+            background: var(--message-self);
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+        .message.other {
+            background: var(--message-other);
+            margin-right: auto;
+            border-bottom-left-radius: 4px;
+        }
+        .message .sender {
+            font-size: 0.75rem;
+            color: #6c757d;
+            margin-bottom: 2px;
+        }
+        .message .time {
+            font-size: 0.65rem;
+            color: #adb5bd;
+            text-align: right;
+            margin-top: 2px;
+        }
+        .message.system {
+            background: transparent;
+            text-align: center;
+            max-width: 100%;
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin: 8px 0;
+            padding: 4px;
+        }
+        .input-area {
+            padding: 15px 20px;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            gap: 10px;
+            background: white;
+        }
+        .input-area textarea {
+            flex: 1;
+            resize: none;
+            border-radius: 20px;
+            padding: 10px 15px;
+            border: 1px solid #dee2e6;
+            outline: none;
+            max-height: 100px;
+        }
+        .input-area textarea:focus {
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 2px rgba(13,110,253,0.15);
+        }
+        .input-area .btn-send {
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .empty-chat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #adb5bd;
+        }
+        .empty-chat .icon {
+            font-size: 4rem;
+            margin-bottom: 10px;
+        }
+        .nav-bar {
+            background: white;
+            border-bottom: 1px solid #dee2e6;
+            padding: 8px 20px;
+        }
+        .nav-bar a {
+            text-decoration: none;
+            color: #6c757d;
+        }
+        .nav-bar a:hover {
+            color: #0d6efd;
+        }
+        .badge-public {
+            background: #e7f3ff;
+            color: #0d6efd;
+            font-size: 0.7rem;
+            border-radius: 10px;
+            padding: 2px 8px;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: fixed;
+                z-index: 100;
+                height: 100%;
+                transition: transform 0.3s;
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            .menu-toggle {
+                display: block !important;
+            }
+        }
+        .menu-toggle {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary menu-toggle" onclick="toggleSidebar()">☰</button>
+            <a href="/">← 返回首页</a>
+            <span class="text-muted mx-2">|</span>
+            <strong>💬 聊天</strong>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span id="myAliasDisplay" class="text-muted small"></span>
+        </div>
+    </div>
+
+    <div class="chat-container">
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h6 class="mb-1">在线设备</h6>
+                <small class="text-muted" id="deviceCount">0 台在线</small>
+            </div>
+            <div class="device-list" id="deviceList">
+                <!-- Public chat -->
+                <div class="device-item active" data-device-id="" onclick="selectPublicChat()">
+                    <span>📢</span>
+                    <div>
+                        <div>公共聊天</div>
+                        <small class="text-muted">所有设备可见</small>
+                    </div>
+                </div>
+                <hr class="my-2">
+                <div class="text-muted small px-2 mb-1">设备列表</div>
+            </div>
+            <div class="p-3 border-top">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" id="aliasInput" placeholder="设备名称">
+                    <button class="btn btn-primary" onclick="updateAlias()">设置</button>
+                </div>
+                <small class="text-muted">设置后在聊天中显示的名称</small>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="main-area">
+            <div class="chat-header" id="chatHeader">
+                <h6 class="mb-0">📢 公共聊天</h6>
+                <small class="text-muted">所有在线设备可见</small>
+            </div>
+
+            <div class="messages-area" id="messagesArea">
+                <div class="empty-chat" id="emptyChat">
+                    <div class="icon">💬</div>
+                    <p>选择聊天开始对话</p>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <textarea id="messageInput" rows="1" placeholder="输入消息..." onkeydown="handleKeyDown(event)"></textarea>
+                <button class="btn btn-primary btn-send" onclick="sendMessage()">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // ===================== State =====================
+        const STATE = {
+            deviceId: localStorage.getItem('chat_deviceId') || generateId(),
+            alias: localStorage.getItem('chat_alias') || '未知设备',
+            currentChat: 'public', // 'public' or deviceId
+            sse: null,
+            loadingHistory: false,
+            hasMorePublic: true,
+            publicOffset: 0,
+            privateOffsets: {},
+        };
+
+        // ===================== Init =====================
+        document.addEventListener('DOMContentLoaded', async () => {
+            localStorage.setItem('chat_deviceId', STATE.deviceId);
+            document.getElementById('aliasInput').value = STATE.alias;
+            document.getElementById('myAliasDisplay').textContent = STATE.alias;
+
+            await registerDevice();
+            loadOnlineDevices();
+            startHeartbeat();
+            startSSE();
+
+            // Load public messages by default
+            selectPublicChat();
+        });
+
+        // ===================== Device Registration =====================
+        async function registerDevice() {
+            await fetch('/api/chat/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ deviceId: STATE.deviceId, alias: STATE.alias })
+            });
+        }
+
+        function updateAlias() {
+            const alias = document.getElementById('aliasInput').value.trim() || STATE.deviceId;
+            STATE.alias = alias;
+            localStorage.setItem('chat_alias', alias);
+            document.getElementById('myAliasDisplay').textContent = alias;
+            registerDevice();
+        }
+
+        // ===================== SSE =====================
+        function startSSE() {
+            if (STATE.sse) STATE.sse.close();
+            STATE.sse = new EventSource('/api/chat/events?deviceId=' + STATE.deviceId);
+            STATE.sse.addEventListener('message', (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    handleIncomingMessage(msg);
+                } catch (e) {
+                    console.warn('Failed to parse SSE message:', e);
+                }
+            });
+            STATE.sse.onerror = () => {
+                console.warn('SSE connection lost, reconnecting...');
+                setTimeout(startSSE, 3000);
+            };
+        }
+
+        // ===================== Heartbeat =====================
+        function startHeartbeat() {
+            setInterval(() => {
+                fetch('/api/chat/heartbeat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId: STATE.deviceId })
+                }).catch(() => {});
+                loadOnlineDevices();
+            }, 30000);
+        }
+
+        // ===================== Online Devices =====================
+        async function loadOnlineDevices() {
+            try {
+                const res = await fetch('/api/chat/devices');
+                const devices = await res.json();
+                renderDeviceList(devices);
+            } catch (e) {
+                console.warn('Failed to load devices:', e);
+            }
+        }
+
+        function renderDeviceList(devices) {
+            const container = document.getElementById('deviceList');
+            // Keep public chat at top, remove device items
+            const publicItem = container.querySelector('[data-device-id=""]');
+            const hr = container.querySelector('hr');
+            const label = container.querySelector('.text-muted.small');
+            container.innerHTML = '';
+            container.appendChild(publicItem);
+
+            // Filter out self
+            const others = devices.filter(d => d.deviceId !== STATE.deviceId);
+            document.getElementById('deviceCount').textContent = others.length + ' 台在线';
+
+            if (others.length > 0) {
+                const newHr = document.createElement('hr');
+                newHr.className = 'my-2';
+                container.appendChild(newHr);
+                const label2 = document.createElement('div');
+                label2.className = 'text-muted small px-2 mb-1';
+                label2.textContent = '设备列表';
+                container.appendChild(label2);
+
+                others.forEach(d => {
+                    const item = document.createElement('div');
+                    item.className = 'device-item';
+                    if (STATE.currentChat === d.deviceId) item.classList.add('active');
+                    const status = document.createElement('span');
+                    status.className = 'device-status online';
+                    item.innerHTML = `<span>📱</span><div><div>${escapeHtml(d.alias)}</div><small class="text-muted">${d.deviceId.substring(0,8)}...</small></div>`;
+                    item.prepend(status);
+                    item.dataset.deviceId = d.deviceId;
+                    item.dataset.alias = d.alias;
+                    item.onclick = () => selectPrivateChat(d.deviceId, d.alias);
+                    container.appendChild(item);
+                });
+            }
+        }
+
+        // ===================== Chat Selection =====================
+        function selectPublicChat() {
+            STATE.currentChat = 'public';
+            document.querySelectorAll('.device-item').forEach(el => el.classList.remove('active'));
+            const publicItem = document.querySelector('[data-device-id=""]');
+            if (publicItem) publicItem.classList.add('active');
+            document.getElementById('chatHeader').innerHTML = '<h6 class="mb-0">📢 公共聊天</h6><small class="text-muted">所有在线设备可见</small>';
+            loadPublicMessages();
+        }
+
+        function selectPrivateChat(deviceId, alias) {
+            STATE.currentChat = deviceId;
+            document.querySelectorAll('.device-item').forEach(el => el.classList.remove('active'));
+            document.querySelector(`[data-device-id="${deviceId}"]`)?.classList.add('active');
+            document.getElementById('chatHeader').innerHTML = `<h6 class="mb-0">💬 与 ${escapeHtml(alias)}</h6><small class="text-muted">私聊</small>`;
+            loadPrivateMessages(deviceId);
+        }
+
+        // ===================== Load Messages =====================
+        function clearMessages() {
+            const area = document.getElementById('messagesArea');
+            area.innerHTML = '';
+            document.getElementById('emptyChat').style.display = 'none';
+        }
+
+        function showEmptyHint() {
+            document.getElementById('emptyChat').style.display = 'flex';
+        }
+
+        function appendMessage(msg, isSelf) {
+            const area = document.getElementById('messagesArea');
+            const div = document.createElement('div');
+
+            if (msg.messageType === 'system') {
+                div.className = 'message system';
+                div.textContent = msg.content;
+            } else {
+                div.className = 'message ' + (isSelf ? 'self' : 'other');
+                if (!isSelf) {
+                    const sender = document.createElement('div');
+                    sender.className = 'sender';
+                    sender.textContent = msg.senderAlias || msg.senderDeviceId;
+                    div.appendChild(sender);
+                }
+                const text = document.createElement('div');
+                text.textContent = msg.content;
+                div.appendChild(text);
+                const time = document.createElement('div');
+                time.className = 'time';
+                time.textContent = formatTime(msg.createdAt);
+                div.appendChild(time);
+            }
+            area.appendChild(div);
+            area.scrollTop = area.scrollHeight;
+        }
+
+        async function loadPublicMessages() {
+            clearMessages();
+            STATE.publicOffset = 0;
+            try {
+                const res = await fetch(`/api/chat/messages?type=public&offset=0&limit=50`);
+                const msgs = await res.json();
+                if (msgs.length === 0) {
+                    showEmptyHint();
+                    return;
+                }
+                // Reverse for display (newest at bottom)
+                msgs.reverse().forEach(m => appendMessage(m, m.senderDeviceId === STATE.deviceId));
+                STATE.publicOffset = msgs.length;
+                STATE.hasMorePublic = msgs.length >= 50;
+            } catch (e) {
+                console.warn('Failed to load messages:', e);
+            }
+        }
+
+        async function loadPrivateMessages(withId) {
+            clearMessages();
+            STATE.privateOffsets[withId] = 0;
+            try {
+                const res = await fetch(`/api/chat/messages?type=private&deviceId=${STATE.deviceId}&with=${withId}&offset=0&limit=50`);
+                const msgs = await res.json();
+                if (msgs.length === 0) {
+                    showEmptyHint();
+                    return;
+                }
+                msgs.reverse().forEach(m => appendMessage(m, m.senderDeviceId === STATE.deviceId));
+                STATE.privateOffsets[withId] = msgs.length;
+            } catch (e) {
+                console.warn('Failed to load private messages:', e);
+            }
+        }
+
+        // ===================== Send Message =====================
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+            if (!content) return;
+
+            const targetDeviceId = STATE.currentChat === 'public' ? null : STATE.currentChat;
+
+            fetch('/api/chat/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    senderDeviceId: STATE.deviceId,
+                    senderAlias: STATE.alias,
+                    content: content,
+                    targetDeviceId: targetDeviceId
+                })
+            }).catch(err => console.warn('Send failed:', err));
+
+            input.value = '';
+            input.style.height = 'auto';
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // ===================== Incoming Message Handler =====================
+        function handleIncomingMessage(msg) {
+            // Don't add self messages that we sent (SSE will echo back)
+            if (msg.senderDeviceId === STATE.deviceId) return;
+
+            const isRelevant = msg.messageType === 'public'
+                || (msg.senderDeviceId === STATE.currentChat)
+                || (msg.senderDeviceId !== STATE.deviceId && msg.targetDeviceId === STATE.deviceId);
+
+            if (isRelevant && STATE.currentChat === msg.senderDeviceId ||
+                isRelevant && STATE.currentChat === 'public' && msg.messageType === 'public') {
+                // Remove empty hint
+                document.getElementById('emptyChat').style.display = 'none';
+                appendMessage(msg, false);
+            }
+        }
+
+        // ===================== Utilities =====================
+        function generateId() {
+            return 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6);
+        }
+
+        function formatTime(isoStr) {
+            try {
+                const d = new Date(isoStr);
+                return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function escapeHtml(unsafe) {
+            const map = {
+                '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#x27;'
+            };
+            return unsafe.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        // Auto-resize textarea
+        document.getElementById('messageInput').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+        });
+    </script>
+</body>
+</html>
