@@ -77,7 +77,16 @@
         <!-- USB 功能未启用提示 -->
         <div th:if="${!usbEnabled}" class="alert alert-warning" role="alert">
             <h5>⚠️ USB 功能不可用</h5>
-            <p class="mb-0">USB 功能未启用或系统缺少必要工具（lsusb、mount）。请检查配置或安装相关工具。</p>
+            <p class="mb-0" th:if="${platform == 'windows'}">未检测到可移动磁盘或 USB 设备。请插入 U 盘或移动设备后点击页面上的"扫描设备"按钮。</p>
+            <p class="mb-0" th:if="${platform != 'windows' and usbUnavailableReason == 'missing-tools'}">USB 功能未启用或系统缺少必要工具（lsusb、mount）。请检查配置或安装相关工具。</p>
+            <p class="mb-0" th:if="${platform != 'windows' and usbUnavailableReason == 'disabled'}">USB 功能已在配置中禁用（usb.enabled=false）。</p>
+            <p class="mb-0" th:if="${usbUnavailableReason == null}">USB 功能当前不可用。</p>
+        </div>
+
+        <!-- Windows: 无可移动设备时的友好提示 -->
+        <div th:if="${usbEnabled and platform == 'windows'}" id="noWindowsDevicesHint" class="alert alert-info" role="alert" style="display:none;">
+            <h5>ℹ️ 未检测到可移动磁盘</h5>
+            <p class="mb-0">请确认 U 盘或移动设备已插入电脑，并在文件管理器中能看到对应盘符。然后点击"扫描设备"按钮。</p>
         </div>
 
         <div th:if="${usbEnabled}">
@@ -246,6 +255,14 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:inline="javascript">
+        // Server-side hint about the host platform so the page can adapt
+        // the "no devices" hint without an extra API call.
+        /*<![CDATA[*/
+        window.PLATFORM = /*[[${platform}]]*/ 'unknown';
+        window.USB_UNAVAILABLE_REASON = /*[[${usbUnavailableReason}]]*/ null;
+        /*]]>*/
+    </script>
     <script>
         let selectedDeviceId = null;
         let currentPath = '';
@@ -322,13 +339,19 @@
         // 扫描 USB 设备
         document.getElementById('scanBtn').addEventListener('click', function() {
             const deviceList = document.getElementById('deviceList');
+            const noWindowsDevicesHint = document.getElementById('noWindowsDevicesHint');
             deviceList.innerHTML = '<div class="col-12 text-center py-3"><div class="spinner-border" role="status"></div><p class="mt-2">正在扫描...</p></div>';
+            if (noWindowsDevicesHint) noWindowsDevicesHint.style.display = 'none';
 
             fetch('/api/usb/devices/scan', { method: 'POST' })
                 .then(response => response.json())
                 .then(devices => {
                     if (devices.length === 0) {
                         deviceList.innerHTML = '<div class="col-12 empty-state"><p>🔌</p><p>未检测到 USB 设备</p></div>';
+                        // On Windows, show the friendly hint about plugging in a removable drive
+                        if (noWindowsDevicesHint && (navigator.userAgent.indexOf('Windows') !== -1 || (window.PLATFORM === 'windows'))) {
+                            noWindowsDevicesHint.style.display = '';
+                        }
                         return;
                     }
                     deviceList.innerHTML = '';
@@ -376,6 +399,15 @@
                 .catch(error => {
                     deviceList.innerHTML = `<div class="col-12 empty-state"><p>❌</p><p>扫描失败: ${error.message}</p></div>`;
                 });
+        });
+
+        // On first page load, if running on Windows, do not auto-show the hint
+        // (it appears only after the user clicks "Scan" and nothing is found).
+        document.addEventListener('DOMContentLoaded', function() {
+            const noWindowsDevicesHint = document.getElementById('noWindowsDevicesHint');
+            if (noWindowsDevicesHint) {
+                noWindowsDevicesHint.style.display = 'none';
+            }
         });
 
         // 浏览文件

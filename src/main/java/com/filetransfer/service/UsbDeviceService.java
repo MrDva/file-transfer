@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.file.*;
@@ -38,7 +39,7 @@ public class UsbDeviceService {
     private final FileService fileService;
 
     private final Map<String, TransferTask> activeTransfers = new ConcurrentHashMap<>();
-    private boolean toolsAvailable = false;
+    private boolean usbAvailable = false;
 
     public UsbDeviceService(UsbConfig usbConfig, FileMetaRepository fileMetaRepository, FileService fileService) {
         this.usbConfig = usbConfig;
@@ -48,12 +49,12 @@ public class UsbDeviceService {
 
     @PostConstruct
     public void init() {
-        // 检查系统工具是否可用
-        toolsAvailable = checkSystemTools();
-        if (toolsAvailable) {
-            log.info("USB 系统工具检测通过，USB 功能可用");
+        // 检查平台相关的 USB 发现能力
+        usbAvailable = isUsbAvailable();
+        if (usbAvailable) {
+            log.info("USB 功能检测通过（平台：{}）", getPlatform());
         } else {
-            log.warn("USB 系统工具检测失败，USB 功能不可用（lsusb 或 mount 命令未找到）");
+            log.warn("USB 功能不可用：当前平台 {} 缺少必要的发现工具或挂载点", getPlatform());
         }
 
         // 创建临时目录
@@ -70,21 +71,69 @@ public class UsbDeviceService {
      * 检查 USB 功能是否可用
      */
     public boolean isEnabled() {
-        return usbConfig.isEnabled() && toolsAvailable;
+        return usbConfig.isEnabled() && usbAvailable;
     }
 
     /**
-     * 检查系统工具是否可用
+     * Returns the platform identifier used by the frontend to render
+     * platform-appropriate warning messages.
      */
-    private boolean checkSystemTools() {
-        try {
-            Process p = Runtime.getRuntime().exec("which lsusb");
-            int exitCode = p.waitFor();
-            if (exitCode != 0) {
-                return false;
+    public String getPlatform() {
+        String os = System.getProperty("os.name");
+        if (os == null) return "unknown";
+        String lower = os.toLowerCase();
+        if (lower.contains("win")) return "windows";
+        if (lower.contains("mac") || lower.contains("darwin")) return "macos";
+        if (lower.contains("linux") || lower.contains("nix") || lower.contains("nux")) return "linux";
+        return "other";
+    }
+
+    /**
+     * Returns the reason USB is unavailable, suitable for the frontend
+     * warning. Returns {@code null} when USB is available.
+     */
+    public String getUnavailableReason() {
+        if (!usbConfig.isEnabled()) return "disabled";
+        if (!usbAvailable) return "missing-tools";
+        return null;
+    }
+
+    /**
+     * 检查当前平台下 USB 设备发现能力是否可用。
+     * <ul>
+     *   <li>Windows: 始终返回 true（{@link java.io.File#listRoots()} 永远可用，
+     *       即便当前没有任何可移动磁盘）。</li>
+     *   <li>Linux/macOS: 在 {@code lsusb}/{@code mount} 命令存在，或者
+     *       至少有一个配置的挂载点目录存在时返回 true。</li>
+     * </ul>
+     */
+    private boolean isUsbAvailable() {
+        if (usbConfig.isWindows()) {
+            return true;
+        }
+        // Linux/macOS path
+        if (commandExists("lsusb") || commandExists("mount")) {
+            return true;
+        }
+        // Fallback: any configured mount point exists
+        if (usbConfig.getMountPoints() != null) {
+            for (String mp : usbConfig.getMountPoints()) {
+                if (mp != null && Files.exists(Paths.get(mp))) {
+                    return true;
+                }
             }
-            p = Runtime.getRuntime().exec("which mount");
-            exitCode = p.waitFor();
+        }
+        return false;
+    }
+
+    /**
+     * Probe whether a CLI command exists on the current PATH.
+     * Returns false on any error (command missing, IOException, etc.).
+     */
+    private boolean commandExists(String command) {
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{"which", command});
+            int exitCode = p.waitFor();
             return exitCode == 0;
         } catch (Exception e) {
             return false;
@@ -103,16 +152,22 @@ public class UsbDeviceService {
         }
 
         try {
-            // 1. 通过 lsusb 获取 USB 设备列表
-            Set<String> usbDevices = getUsbDeviceList();
+            if (usbConfig.isWindows()) {
+                // Windows 路径：直接枚举磁盘驱动器
+                devices.addAll(findMountedWindowsDrives());
+                // MTP/AFC 在 Windows 上不在本变更范围内
+            } else {
+                // 1. 通过 lsusb 获取 USB 设备列表
+                Set<String> usbDevices = getUsbDeviceList();
 
-            // 2. 查找已挂载的 USB 存储设备
-            devices.addAll(findMountedUsbStorage(usbDevices));
+                // 2. 查找已挂载的 USB 存储设备
+                devices.addAll(findMountedUsbStorage(usbDevices));
 
-            // 3. 检测 MTP 设备
-            devices.addAll(findMtpDevices());
+                // 3. 检测 MTP 设备
+                devices.addAll(findMtpDevices());
+            }
 
-            log.info("检测到 {} 个 USB 设备", devices.size());
+            log.info("检测到 {} 个 USB 设备（平台：{}）", devices.size(), getPlatform());
         } catch (Exception e) {
             log.error("USB 设备检测失败", e);
         }
@@ -121,7 +176,8 @@ public class UsbDeviceService {
     }
 
     /**
-     * 执行 lsusb 获取 USB 设备列表
+     * 执行 lsusb 获取 USB 设备列表（仅 Linux/macOS）。
+     * 在 Windows 上不被调用——{@code lsusb} 不存在。
      */
     private Set<String> getUsbDeviceList() throws IOException, InterruptedException {
         Set<String> devices = new HashSet<>();
@@ -136,6 +192,73 @@ public class UsbDeviceService {
             }
         }
         p.waitFor();
+        return devices;
+    }
+
+    /**
+     * 在 Windows 上枚举可移动磁盘驱动器。
+     * <p>
+     * 通过 {@link java.io.File#listRoots()} 获取所有驱动器根，根据以下规则筛选：
+     * <ul>
+     *   <li>驱动器必须存在且可读</li>
+     *   <li>排除系统盘 {@code C:\}（可由用户在配置中重新启用）</li>
+     *   <li>必须包含在 {@link UsbConfig#getEffectiveMountPoints()} 中（默认覆盖 D:\ 到 K:\）</li>
+     * </ul>
+     */
+    private List<UsbDevice> findMountedWindowsDrives() {
+        List<UsbDevice> devices = new ArrayList<>();
+        List<String> effectiveMounts = usbConfig.getEffectiveMountPoints();
+        if (effectiveMounts == null || effectiveMounts.isEmpty()) {
+            return devices;
+        }
+
+        // Normalize user-configured mount points for case-insensitive comparison
+        Set<String> allowedMounts = new HashSet<>();
+        for (String mp : effectiveMounts) {
+            if (mp != null) {
+                allowedMounts.add(mp.toLowerCase());
+            }
+        }
+
+        try {
+            File[] roots = File.listRoots();
+            if (roots == null) {
+                return devices;
+            }
+            for (File root : roots) {
+                String rootPath = root.getAbsolutePath();
+                String normalized = rootPath.toLowerCase();
+
+                // Skip non-existent / unreadable
+                if (!root.exists() || !root.canRead()) {
+                    continue;
+                }
+
+                // Skip system drive (C:\) unless explicitly configured
+                if (normalized.startsWith("c:") && !allowedMounts.contains(normalized)) {
+                    continue;
+                }
+
+                // Only include drives the user opted in to
+                if (!allowedMounts.contains(normalized)) {
+                    continue;
+                }
+
+                String letter = rootPath; // e.g. "E:\"
+                String deviceId = "usb-storage-" + letter.replace(":", "").replace("\\", "");
+                UsbDevice device = new UsbDevice(
+                        deviceId,
+                        "USB Drive (" + letter.replace("\\", "") + ")",
+                        letter,
+                        "STORAGE"
+                );
+                enrichDeviceWithSpaceInfo(device);
+                devices.add(device);
+            }
+        } catch (Exception e) {
+            log.error("Windows 驱动器枚举失败", e);
+        }
+
         return devices;
     }
 

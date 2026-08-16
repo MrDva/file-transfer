@@ -27,6 +27,8 @@ public class UsbController {
     @GetMapping
     public String usbPage(Model model) {
         model.addAttribute("usbEnabled", usbDeviceService.isEnabled());
+        model.addAttribute("platform", usbDeviceService.getPlatform());
+        model.addAttribute("usbUnavailableReason", usbDeviceService.getUnavailableReason());
         return "usb";
     }
 

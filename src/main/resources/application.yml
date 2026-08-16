@@ -46,5 +46,19 @@ usb:
     - /media
     - /mnt
     - /run/media
+    # Windows drive letters (only used when os.name contains "win"):
+    # - E:\
+    # - F:\
+  windows-drive-letters:
+    - D:\
+    - E:\
+    - F:\
+    - G:\
+    - H:\
+    - I:\
+    - J:\
+    - K:\
+  # Default temp-dir is automatically overridden on Windows to
+  # "${user.home}\.file-transfer\usb-tmp" unless you set a custom value.
   temp-dir: /tmp/usb-transfer
   scan-interval: 30000
