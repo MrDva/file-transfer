@@ -18,7 +18,7 @@ The current USB implementation in `UsbDeviceService` is hard-coded for Linux: it
 - (none)
 
 ### Modified Capabilities
-- `usb-file-transfer`: extend "USB page shows runtime environment status" requirement to cover both Linux and Windows environments; on Windows, "missing tools" warning is replaced by "no removable drive detected" guidance; device detection must work on Windows via drive letters.
+- `usb-file-transfer`: add platform-aware runtime, platform-appropriate detection, and Windows mount-point configuration requirements.
 
 ## Impact
 

@@ -1,4 +1,8 @@
-## MODIFIED Requirements
+## Purpose
+
+Cross-platform support for USB device detection: on Windows the system enumerates removable drives by drive letter, on Linux/macOS it uses the existing lsusb + /proc/mounts + GVFS path. The USB page must render successfully on both platforms without showing Linux-only "missing tools" warnings when the host has no `lsusb`/`mount` binaries.
+
+## ADDED Requirements
 
 ### Requirement: USB runtime environment is detected per platform
 
