@@ -22,6 +22,7 @@ public class BluetoothReceiveWatcher {
     private static final Logger log = LoggerFactory.getLogger(BluetoothReceiveWatcher.class);
 
     private final BluetoothConfig bluetoothConfig;
+    private final BluetoothService bluetoothService;
     private final FileService fileService;
     private final FileMetaRepository fileMetaRepository;
 
@@ -30,32 +31,30 @@ public class BluetoothReceiveWatcher {
     private Set<String> knownFiles = new HashSet<>();
 
     public BluetoothReceiveWatcher(BluetoothConfig bluetoothConfig,
+                                   BluetoothService bluetoothService,
                                    FileService fileService,
                                    FileMetaRepository fileMetaRepository) {
         this.bluetoothConfig = bluetoothConfig;
+        this.bluetoothService = bluetoothService;
         this.fileService = fileService;
         this.fileMetaRepository = fileMetaRepository;
     }
 
     @PostConstruct
     public void init() {
-        if (bluetoothConfig.isEnabled() && bluetoothConfig.isAutoReceive()) {
-            startWatching();
+        if (!bluetoothConfig.isEnabled() || !bluetoothConfig.isAutoReceive()) return;
+        if (bluetoothConfig.isWindows() && !bluetoothService.isAdapterAvailable()) {
+            log.info("Windows 蓝牙适配器不可用，跳过接收目录轮询");
+            return;
         }
+        startWatching();
     }
 
     @PreDestroy
-    public void destroy() {
-        stopWatching();
-    }
+    public void destroy() { stopWatching(); }
 
-    /**
-     * Start the receive directory watcher thread.
-     */
     public synchronized void startWatching() {
-        if (running) {
-            return;
-        }
+        if (running) return;
 
         Path receiveDir = Paths.get(bluetoothConfig.getReceiveDir());
         if (!Files.exists(receiveDir)) {
@@ -73,7 +72,6 @@ public class BluetoothReceiveWatcher {
             return;
         }
 
-        // Index existing files
         try {
             Files.list(receiveDir).forEach(p -> knownFiles.add(p.getFileName().toString()));
         } catch (IOException e) {
@@ -87,9 +85,6 @@ public class BluetoothReceiveWatcher {
         log.info("Bluetooth receive watcher started, monitoring: {}", receiveDir);
     }
 
-    /**
-     * Stop the receive directory watcher thread.
-     */
     public synchronized void stopWatching() {
         running = false;
         if (watcherThread != null) {
@@ -99,13 +94,8 @@ public class BluetoothReceiveWatcher {
         log.info("Bluetooth receive watcher stopped");
     }
 
-    public boolean isRunning() {
-        return running;
-    }
+    public boolean isRunning() { return running; }
 
-    /**
-     * Polling loop that checks for new files in the receive directory.
-     */
     private void pollLoop() {
         Path receiveDir = Paths.get(bluetoothConfig.getReceiveDir());
 
@@ -122,9 +112,6 @@ public class BluetoothReceiveWatcher {
         }
     }
 
-    /**
-     * Check for new files in the receive directory and process them.
-     */
     private void checkForNewFiles(Path receiveDir) {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(receiveDir)) {
             for (Path entry : stream) {
@@ -141,37 +128,22 @@ public class BluetoothReceiveWatcher {
         }
     }
 
-    /**
-     * Process a newly received Bluetooth file: move to uploads and create metadata.
-     */
     private void processReceivedFile(Path filePath) {
         try {
             String originalName = filePath.getFileName().toString();
             String fileId = UUID.randomUUID().toString();
             String storedName = fileId + "_" + originalName;
 
-            // Move file to uploads directory
             Path uploadDir = Paths.get(fileService.getUploadDir()).toAbsolutePath().normalize();
             Files.createDirectories(uploadDir);
             Path targetPath = uploadDir.resolve(storedName);
             Files.move(filePath, targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-            // Get file size
             long fileSize = Files.size(targetPath);
-
-            // Detect content type
             String contentType = probeContentType(originalName);
 
-            // Create metadata with source=BLUETOOTH
             FileMeta meta = new FileMeta(
-                    fileId,
-                    originalName,
-                    storedName,
-                    fileSize,
-                    contentType,
-                    false,
-                    null
-            );
+                    fileId, originalName, storedName, fileSize, contentType, false, null);
             meta.setSource("BLUETOOTH");
             meta.setDeviceName("Bluetooth Device");
 
