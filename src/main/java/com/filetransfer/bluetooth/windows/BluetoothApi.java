@@ -4,24 +4,21 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import com.sun.jna.W32APIOptions;
-import com.sun.jna.platform.win32.WinDef;
 
 public interface BluetoothApi extends Library {
-    BluetoothApi INSTANCE = Native.load("bluetoothapis", BluetoothApi.class,
-        W32APIOptions.DEFAULT_OPTIONS);
+    BluetoothApi INSTANCE = Native.load("bluetoothapis", BluetoothApi.class);
 
     int BluetoothFindFirstRadio(Pointer pFindRadioParams, PointerByReference phRadio);
-    int BluetoothFindNextRadio(WinDef.HANDLE hFind, PointerByReference phRadio);
-    int BluetoothFindRadioClose(WinDef.HANDLE hFind);
+    int BluetoothFindNextRadio(Pointer hFind, PointerByReference phRadio);
+    int BluetoothFindRadioClose(Pointer hFind);
 
     int BluetoothFindFirstDevice(Pointer pFindDeviceParams, Pointer pbtdi);
-    int BluetoothFindNextDevice(WinDef.HANDLE hFind, Pointer pbtdi);
-    int BluetoothFindDeviceClose(WinDef.HANDLE hFind);
+    int BluetoothFindNextDevice(Pointer hFind, Pointer pbtdi);
+    int BluetoothFindDeviceClose(Pointer hFind);
 
-    int BluetoothGetRadioInfo(WinDef.HANDLE hRadio, Pointer pRadioInfo);
+    int BluetoothGetRadioInfo(Pointer hRadio, Pointer pRadioInfo);
 
-    int BluetoothSendFile(WinDef.HWND hwndParent,
+    int BluetoothSendFile(Pointer hwndParent,
                           Pointer pbta,
-                          WinDef.LPCWSTR lpszFile);
+                          Pointer lpszFile);
 }
