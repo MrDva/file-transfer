@@ -4,6 +4,7 @@ import com.sun.jna.Library;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
+import com.sun.jna.WString;
 
 public interface BluetoothApi extends Library {
     BluetoothApi INSTANCE = Native.load("bluetoothapis", BluetoothApi.class);
@@ -20,5 +21,5 @@ public interface BluetoothApi extends Library {
 
     int BluetoothSendFile(Pointer hwndParent,
                           Pointer pbta,
-                          Pointer lpszFile);
+                          WString lpszFile);
 }
