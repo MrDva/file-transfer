@@ -1,5 +1,6 @@
 package com.filetransfer.controller;
 
+import com.filetransfer.bluetooth.spi.BluetoothAdapter;
 import com.filetransfer.model.BluetoothDevice;
 import com.filetransfer.model.FileMeta;
 import com.filetransfer.repository.FileMetaRepository;
@@ -20,42 +21,38 @@ public class BluetoothController {
     private final BluetoothService bluetoothService;
     private final FileService fileService;
     private final FileMetaRepository fileMetaRepository;
+    private final BluetoothAdapter adapter;
 
     public BluetoothController(BluetoothService bluetoothService,
-                               FileService fileService,
-                               FileMetaRepository fileMetaRepository) {
+                                FileService fileService,
+                                FileMetaRepository fileMetaRepository,
+                                BluetoothAdapter adapter) {
         this.bluetoothService = bluetoothService;
         this.fileService = fileService;
         this.fileMetaRepository = fileMetaRepository;
+        this.adapter = adapter;
     }
 
-    /**
-     * Bluetooth management page.
-     */
     @GetMapping("/bluetooth")
     public String bluetoothPage(Model model) {
         model.addAttribute("adapterAvailable", bluetoothService.isAdapterAvailable());
         model.addAttribute("bluetoothEnabled", bluetoothService.isEnabled());
         model.addAttribute("bluetoothctlAvailable", bluetoothService.isBluetoothctlAvailable());
+        model.addAttribute("platform", adapter.getPlatform());
+        model.addAttribute("bluetoothUnavailableReason", adapter.getUnavailableReason());
 
-        // Get paired devices
         List<BluetoothDevice> pairedDevices = bluetoothService.getPairedDevices();
         model.addAttribute("pairedDevices", pairedDevices);
 
-        // Get Bluetooth-received files
-        List<FileMeta> bluetoothFiles = fileMetaRepository.findBySourceOrderByCreatedAtDesc("BLUETOOTH");
+        List<com.filetransfer.model.FileMeta> bluetoothFiles = fileMetaRepository.findBySourceOrderByCreatedAtDesc("BLUETOOTH");
         model.addAttribute("bluetoothFiles", bluetoothFiles);
 
-        // Get all files for send selection
-        List<FileMeta> allFiles = fileMetaRepository.findAllByOrderByCreatedAtDesc();
+        List<com.filetransfer.model.FileMeta> allFiles = fileMetaRepository.findAllByOrderByCreatedAtDesc();
         model.addAttribute("allFiles", allFiles);
 
         return "bluetooth";
     }
 
-    /**
-     * Scan for nearby Bluetooth devices.
-     */
     @GetMapping("/api/bluetooth/scan")
     public ResponseEntity<?> scanDevices() {
         if (!bluetoothService.isEnabled()) {
@@ -79,9 +76,6 @@ public class BluetoothController {
         ));
     }
 
-    /**
-     * Get paired Bluetooth devices.
-     */
     @GetMapping("/api/bluetooth/devices")
     public ResponseEntity<?> getPairedDevices() {
         if (!bluetoothService.isEnabled()) {
@@ -98,9 +92,6 @@ public class BluetoothController {
         ));
     }
 
-    /**
-     * Send a file to a Bluetooth device.
-     */
     @PostMapping("/api/bluetooth/send")
     public ResponseEntity<?> sendFile(@RequestParam("fileId") String fileId,
                                       @RequestParam("macAddress") String macAddress) {
@@ -129,9 +120,6 @@ public class BluetoothController {
         return ResponseEntity.ok(result);
     }
 
-    /**
-     * Get transfer status.
-     */
     @GetMapping("/api/bluetooth/status/{taskId}")
     public ResponseEntity<?> getTransferStatus(@PathVariable String taskId) {
         BluetoothService.TransferTask task = bluetoothService.getTransferStatus(taskId);
@@ -148,9 +136,6 @@ public class BluetoothController {
         return ResponseEntity.ok(result);
     }
 
-    /**
-     * Cancel an ongoing transfer.
-     */
     @PostMapping("/api/bluetooth/cancel/{taskId}")
     public ResponseEntity<?> cancelTransfer(@PathVariable String taskId) {
         boolean cancelled = bluetoothService.cancelTransfer(taskId);
@@ -160,12 +145,9 @@ public class BluetoothController {
         ));
     }
 
-    /**
-     * Get Bluetooth-received files.
-     */
     @GetMapping("/api/bluetooth/received")
     public ResponseEntity<?> getReceivedFiles() {
-        List<FileMeta> files = fileMetaRepository.findBySourceOrderByCreatedAtDesc("BLUETOOTH");
+        List<com.filetransfer.model.FileMeta> files = fileMetaRepository.findBySourceOrderByCreatedAtDesc("BLUETOOTH");
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "files", files
