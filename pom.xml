@@ -63,6 +63,13 @@
             <version>2.9.2</version>
         </dependency>
 
+        <!-- JNA for Windows Bluetooth API (bluetoothapis.dll) -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+            <version>5.13.0</version>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
