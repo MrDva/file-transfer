@@ -30,6 +30,11 @@ gradle-wrapper.jar # Gradle Wrapper JAR 包[reference:28]
 Thumbs.db          # Windows 缩略图缓存[reference:30]
 .env               # 本地环境变量配置[reference:31]
 
+# 6. Python 缓存和临时目录
+__pycache__/       # Python 字节码缓存
+*.pyc              # Python 编译文件
+temp_write/        # 临时写入目录
+
 uploads/
 target/
 data/
