@@ -6,37 +6,20 @@
     <title>蓝牙传输 - 局域网文件传输</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        .device-card {
-            transition: all 0.2s;
-        }
-        .device-card:hover {
-            background-color: #f8f9fa;
-        }
-        .status-badge {
-            font-size: 0.8rem;
-        }
-        .scanning-spinner {
-            display: none;
-        }
-        .scanning.active .scanning-spinner {
-            display: inline-block;
-        }
-        .progress-bt {
-            height: 20px;
-            display: none;
-        }
-        .progress-bt.active {
-            display: flex;
-        }
-        .source-badge {
-            font-size: 0.75rem;
-        }
+        .device-card { transition: all 0.2s; }
+        .device-card:hover { background-color: #f8f9fa; }
+        .status-badge { font-size: 0.8rem; }
+        .scanning-spinner { display: none; }
+        .scanning.active .scanning-spinner { display: inline-block; }
+        .progress-bt { height: 20px; display: none; }
+        .progress-bt.active { display: flex; }
+        .source-badge { font-size: 0.75rem; }
+        .platform-badge { font-size: 0.75rem; }
         @media (max-width: 768px) {
             .device-card { padding: 8px; }
             .status-badge { font-size: 0.7rem; }
         }
     </style>
-
 </head>
 <body>
     <div class="container py-4">
@@ -47,30 +30,25 @@
                     <p class="text-muted mb-0">通过蓝牙发现附近设备、发送和接收文件</p>
                 </div>
                 <div>
-                    <a href="/" class="btn btn-outline-secondary me-2">🏠 首页</a>
-                </div>
-            </div>
-        </header>
-
         <!-- 蓝牙状态 -->
         <div class="alert" th:classappend="${adapterAvailable} ? 'alert-success' : 'alert-warning'">
             <strong th:if="${adapterAvailable}">✅ 蓝牙适配器可用</strong>
             <strong th:unless="${adapterAvailable}">
                 ⚠️ 蓝牙适配器不可用
-                <span th:unless="${bluetoothctlAvailable}" class="d-block mt-1 small">
+                <span th:if="${platform == 'linux' and !bluetoothctlAvailable}" class="d-block mt-1 small">
                     未检测到 bluetoothctl 工具，请确保已安装 BlueZ 蓝牙协议栈
                 </span>
-                <span th:if="${bluetoothctlAvailable and !adapterAvailable}" class="d-block mt-1 small">
+                <span th:if="${platform == 'linux' and bluetoothctlAvailable and !adapterAvailable}" class="d-block mt-1 small">
                     未检测到蓝牙适配器，请确保蓝牙已开启
                 </span>
-            </strong>
-        </div>
-
-        <div th:unless="${bluetoothEnabled}" class="alert alert-info">
-            ℹ️ 蓝牙功能已禁用（bluetooth.enabled=false）
-        </div>
-
-        <div th:if="${bluetoothEnabled and adapterAvailable}">
+                <span th:if="${platform == 'windows' and !adapterAvailable}" class="d-block mt-1 small">
+                    未检测到 Windows 蓝牙适配器。请确认：
+                    <ul class="mb-1 mt-1 small">
+                        <li>本机已启用蓝牙（设置 → 蓝牙和设备）</li>
+                        <li>蓝牙驱动已正确安装（设备管理器中无黄色感叹号）</li>
+                    </ul>
+                </span>
+        <div th:if="${bluetoothEnabled and adapterAvailable and platform != 'macos'}">
             <!-- 设备扫描 -->
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center">
@@ -83,7 +61,8 @@
                 <div class="card-body">
                     <div id="scanResults">
                         <div th:if="${#lists.isEmpty(pairedDevices)}" class="text-center py-3 text-muted">
-                            <p>暂无已配对设备，点击"扫描设备"发现附近蓝牙设备</p>
+                            <p th:if="${platform == 'linux'}">暂无已配对设备，点击"扫描设备"发现附近蓝牙设备</p>
+                            <p th:if="${platform == 'windows'}">暂无已配对设备。请在 Windows「设置 → 蓝牙和设备」中先与目标设备配对。</p>
                         </div>
                         <div th:unless="${#lists.isEmpty(pairedDevices)}">
                             <h6 class="text-muted mb-2">已配对设备</h6>
@@ -93,41 +72,37 @@
                                     <div>
                                         <strong th:text="${device.name}">Device Name</strong>
                                         <br>
-                                        <small class="text-muted" th:text="${device.macAddress}">00:00:00:00:00:00</small>
+                                        <small class="text-muted" th:text="${device.macAddress}">AA:BB:CC:DD:EE:FF</small>
                                     </div>
-                                    <span class="badge bg-success rounded-pill">已配对</span>
+                                    <span class="badge bg-success status-badge">已配对</span>
                                 </div>
                             </div>
                         </div>
-                        <div id="discoveredDevices"></div>
                     </div>
-                    <div id="scanStatus" class="text-center text-muted small mt-2"></div>
                 </div>
             </div>
-
-            <!-- 发送文件 -->
+                <span th:if="${platform == 'windows' and bluetoothUnavailableReason != null and bluetoothUnavailableReason != ''}" class="d-block mt-1 small">
+            <!-- 文件发送 -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0">📤 发送文件</h5>
+                    <h5 class="mb-0">📤 发送文件到蓝牙设备</h5>
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                        <div class="col-md-6 col-12">
+                        <div class="col-md-5 col-12">
                             <label class="form-label">选择文件</label>
-
                             <select class="form-select" id="fileSelect">
-                                <option value="">-- 请选择文件 --</option>
+                                <option value="">-- 选择要发送的文件 --</option>
                                 <option th:each="file : ${allFiles}"
                                         th:value="${file.id}"
-                                        th:text="${file.originalName} + ' (' + ${#numbers.formatDecimal(file.fileSize, 0, 'COMMA', 1, 'POINT')} + ' B)'">
+                                        th:text="${file.originalName} + ' (' + ${#numbers.formatDecimal(file.fileSize / 1024.0, 0, 'COMMA', 1, 'POINT')} + ' KB)'">
                                 </option>
                             </select>
                         </div>
-                        <div class="col-md-4 col-12">
+                        <div class="col-md-5 col-12">
                             <label class="form-label">目标设备</label>
-
                             <select class="form-select" id="deviceSelect">
-                                <option value="">-- 请选择设备 --</option>
+                                <option value="">-- 选择目标蓝牙设备 --</option>
                                 <option th:each="device : ${pairedDevices}"
                                         th:value="${device.macAddress}"
                                         th:text="${device.name} + ' (' + ${device.macAddress} + ')'">
@@ -136,7 +111,6 @@
                         </div>
                         <div class="col-md-2 col-12 d-flex align-items-end">
                             <button class="btn btn-primary w-100" onclick="sendFile()">📤 发送</button>
-
                         </div>
                     </div>
                     <div class="mt-3">
@@ -146,9 +120,6 @@
                         </div>
                         <div id="sendStatus" class="mt-2"></div>
                     </div>
-                </div>
-            </div>
-
             <!-- 接收的文件 -->
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
@@ -159,7 +130,8 @@
                     <div th:if="${#lists.isEmpty(bluetoothFiles)}" class="text-center py-4 text-muted">
                         <p style="font-size: 2rem;">📭</p>
                         <p>暂无通过蓝牙接收的文件</p>
-                        <small>从其他蓝牙设备发送文件到此电脑，文件将自动出现在这里</small>
+                        <small th:if="${platform == 'linux'}">从其他蓝牙设备发送文件到此电脑，文件将自动出现在这里</small>
+                        <small th:if="${platform == 'windows'}">通过 Windows 蓝牙接收的文件将自动出现在这里（接收目录: <code>%USERPROFILE%\.file-transferluetooth-received</code>）</small>
                     </div>
                     <div th:unless="${#lists.isEmpty(bluetoothFiles)}">
                         <div class="table-responsive">
@@ -197,192 +169,114 @@
             </div>
         </div>
 
-        <footer class="mt-4 text-center text-muted">
-            <small>File Transfer v1.0 · 蓝牙传输模块</small>
-        </footer>
-    </div>
-
-    <!-- 删除确认对话框 -->
-    <div class="modal fade" id="deleteModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">确认删除</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p>确定要删除文件 <strong id="deleteFileName"></strong> 吗？</p>
-                    <p class="text-danger mb-0">此操作不可撤销！</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                    <button type="button" class="btn btn-danger" id="confirmDeleteBtn">确认删除</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Delete confirmation
-        let deleteFileId = null;
-        const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+        let currentTaskId = null;
+        let pollInterval = null;
 
-        document.querySelectorAll('.delete-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                deleteFileId = this.dataset.id;
-                document.getElementById('deleteFileName').textContent = this.dataset.name;
-                deleteModal.show();
-            });
-        });
-
-        document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
-            if (deleteFileId) {
-                fetch('/api/files/' + deleteFileId, { method: 'DELETE' })
-                    .then(response => {
-                        if (response.ok) {
-                            location.reload();
-                        } else {
-                            alert('删除失败');
-                        }
-                    })
-                    .catch(() => alert('删除失败'));
-            }
-            deleteModal.hide();
-        });
-
-        // Scan for Bluetooth devices
-        function startScan() {
+        async function startScan() {
             const scanBtn = document.getElementById('scanBtn');
-            const scanStatus = document.getElementById('scanStatus');
-            const discoveredDiv = document.getElementById('discoveredDevices');
-
-            scanBtn.classList.add('active');
+            const scanResults = document.getElementById('scanResults');
+            scanBtn.classList.add('scanning');
             scanBtn.disabled = true;
-            scanStatus.textContent = '正在扫描...';
-            discoveredDiv.innerHTML = '';
-
-            fetch('/api/bluetooth/scan')
-                .then(response => response.json())
-                .then(data => {
-                    scanBtn.classList.remove('active');
-                    scanBtn.disabled = false;
-
-                    if (data.success) {
-                        if (data.devices && data.devices.length > 0) {
-                            let html = '<h6 class="text-muted mb-2 mt-3">发现的设备</h6><div class="list-group">';
-                            data.devices.forEach(device => {
-                                html += '<div class="list-group-item list-group-item-action device-card d-flex justify-content-between align-items-center">';
-                                html += '<div><strong>' + (device.name || '未知设备') + '</strong><br>';
-                                html += '<small class="text-muted">' + device.macAddress + '</small></div>';
-                                html += '<span class="badge bg-secondary rounded-pill">未配对</span>';
-                                html += '</div>';
-                            });
-                            html += '</div>';
-                            discoveredDiv.innerHTML = html;
-                            scanStatus.textContent = '扫描完成，发现 ' + data.devices.length + ' 个设备';
-                        } else {
-                            scanStatus.textContent = '扫描完成，未发现新设备';
-                            discoveredDiv.innerHTML = '<div class="text-center py-3 text-muted"><p>未发现附近蓝牙设备</p><small>请确保目标设备已开启蓝牙并处于可发现模式</small></div>';
-                        }
-                    } else {
-                        scanStatus.textContent = '扫描失败: ' + (data.message || '未知错误');
-                    }
-                })
-                .catch(err => {
-                    scanBtn.classList.remove('active');
-                    scanBtn.disabled = false;
-                    scanStatus.textContent = '扫描失败: ' + err.message;
+            scanResults.innerHTML = '<div class="text-center py-3"><div class="spinner-border text-primary"></div><p class="mt-2 text-muted">正在扫描...</p></div>';
+            try {
+                const response = await fetch('/api/bluetooth/scan');
+                const data = await response.json();
+                if (!data.success) {
+                    scanResults.innerHTML = '<div class="alert alert-warning">' + (data.message || '扫描失败') + '</div>';
+                    return;
+                }
+                const devices = data.devices || [];
+                if (devices.length === 0) {
+                    scanResults.innerHTML = '<div class="text-center py-3 text-muted"><p>未发现设备</p></div>';
+                    return;
+                }
+                let html = '<div class="list-group">';
+                devices.forEach(device => {
+                    html += '<div class="list-group-item device-card d-flex justify-content-between align-items-center">' +
+                            '<div><strong>' + device.name + '</strong><br>' +
+                            '<small class="text-muted">' + device.macAddress + '</small></div>' +
+                            '<span class="badge bg-secondary status-badge">已发现</span></div>';
                 });
+                html += '</div>';
+                scanResults.innerHTML = html;
+            } catch (err) {
+                scanResults.innerHTML = '<div class="alert alert-danger">扫描请求失败: ' + err.message + '</div>';
+            } finally {
+                scanBtn.classList.remove('scanning');
+                scanBtn.disabled = false;
+            }
         }
 
-        // Send file via Bluetooth
-        function sendFile() {
+        async function sendFile() {
             const fileId = document.getElementById('fileSelect').value;
             const macAddress = document.getElementById('deviceSelect').value;
-            const sendStatus = document.getElementById('sendStatus');
+            if (!fileId) { alert('请选择文件'); return; }
+            if (!macAddress) { alert('请选择目标设备'); return; }
             const progress = document.getElementById('sendProgress');
             const progressBar = document.getElementById('sendProgressBar');
-
-            if (!fileId) {
-                sendStatus.innerHTML = '<div class="alert alert-warning py-2">请选择要发送的文件</div>';
-                return;
-            }
-            if (!macAddress) {
-                sendStatus.innerHTML = '<div class="alert alert-warning py-2">请选择目标设备</div>';
-                return;
-            }
-
+            const sendStatus = document.getElementById('sendStatus');
             progress.classList.add('active');
-            progressBar.style.width = '10%';
-            progressBar.textContent = '10%';
-            sendStatus.innerHTML = '<div class="alert alert-info py-2">正在发送...</div>';
-
-            const params = new URLSearchParams();
-            params.append('fileId', fileId);
-            params.append('macAddress', macAddress);
-
-            fetch('/api/bluetooth/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: params
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    progressBar.style.width = '50%';
-                    progressBar.textContent = '50%';
-                    pollTransferStatus(data.taskId);
-                } else {
-                    progress.classList.remove('active');
-                    sendStatus.innerHTML = '<div class="alert alert-danger py-2">发送失败: ' + (data.message || '未知错误') + '</div>';
-                }
-            })
-            .catch(err => {
-                progress.classList.remove('active');
-                sendStatus.innerHTML = '<div class="alert alert-danger py-2">发送失败: ' + err.message + '</div>';
-            });
-        }
-
-        // Poll transfer status
-        function pollTransferStatus(taskId) {
+            progressBar.style.width = '0%';
+            progressBar.textContent = '0%';
+            sendStatus.innerHTML = '<div class="alert alert-info py-2">⏳ 正在准备发送...</div>';
+        async function pollStatus(taskId) {
             const progress = document.getElementById('sendProgress');
             const progressBar = document.getElementById('sendProgressBar');
             const sendStatus = document.getElementById('sendStatus');
-
-            const interval = setInterval(() => {
-                fetch('/api/bluetooth/status/' + taskId)
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.status === 'done') {
-                            clearInterval(interval);
-                            progressBar.style.width = '100%';
-                            progressBar.textContent = '100%';
-                            sendStatus.innerHTML = '<div class="alert alert-success py-2">✅ 文件发送成功！</div>';
-                            setTimeout(() => progress.classList.remove('active'), 2000);
-                        } else if (data.status === 'error') {
-                            clearInterval(interval);
-                            progress.classList.remove('active');
-                            let errorMsg = data.errorMessage || '未知错误';
-                            let suggestion = '';
-                            if (errorMsg.includes('OBEX') || errorMsg.includes('蓝牙文件传输')) {
-                                suggestion = '<div class="mt-2"><a href="/" class="btn btn-sm btn-outline-primary">📤 使用局域网（Wi-Fi）上传</a></div>';
-                            }
-                            sendStatus.innerHTML = '<div class="alert alert-danger py-2">❌ 发送失败: ' + errorMsg + '</div>' + suggestion;
-                        } else if (data.status === 'cancelled') {
-                            clearInterval(interval);
-                            progress.classList.remove('active');
-                            sendStatus.innerHTML = '<div class="alert alert-warning py-2">⏹️ 传输已取消</div>';
-                        } else if (data.status === 'transferring') {
-                            progressBar.style.width = data.progress + '%';
-                            progressBar.textContent = data.progress + '%';
-                        }
-                    })
-                    .catch(() => {
-                        clearInterval(interval);
-                    });
-            }, 1000);
+            try {
+                const response = await fetch('/api/bluetooth/status/' + taskId);
+                if (response.status === 404) {
+                    clearInterval(pollInterval);
+                    progress.classList.remove('active');
+                    sendStatus.innerHTML = '<div class="alert alert-warning py-2">⚠️ 任务不存在</div>';
+                    return;
+                }
+                const data = await response.json();
+                if (data.status === 'done') {
+                    clearInterval(pollInterval);
+                    progressBar.style.width = '100%';
+                    progressBar.textContent = '100%';
+                    sendStatus.innerHTML = '<div class="alert alert-success py-2">✅ 发送成功！</div>';
+                    setTimeout(() => progress.classList.remove('active'), 2000);
+                } else if (data.status === 'error') {
+                    clearInterval(pollInterval);
+                    progress.classList.remove('active');
+                    let errorMsg = data.errorMessage || '未知错误';
+                    let suggestion = '';
+                    if (errorMsg.includes('OBEX') || errorMsg.includes('蓝牙')) {
+                        suggestion = '<div class="mt-2"><a href="/" class="btn btn-sm btn-outline-primary">🏠 使用 WiFi 传输</a></div>';
+                    }
+                    sendStatus.innerHTML = '<div class="alert alert-danger py-2">❌ 发送失败: ' + errorMsg + '</div>' + suggestion;
+                } else if (data.status === 'cancelled') {
+                    clearInterval(pollInterval);
+                    progress.classList.remove('active');
+                    sendStatus.innerHTML = '<div class="alert alert-warning py-2">⚠️ 已取消</div>';
+                } else if (data.status === 'transferring') {
+                    progressBar.style.width = data.progress + '%';
+                    progressBar.textContent = data.progress + '%';
+                }
+            } catch (err) {
+                clearInterval(pollInterval);
+                progress.classList.remove('active');
+            }
         }
+
+        document.addEventListener('click', async function(e) {
+            if (e.target.classList.contains('delete-btn')) {
+                const id = e.target.getAttribute('data-id');
+                const name = e.target.getAttribute('data-name');
+                if (!confirm('确定删除文件 ' + name + ' 吗？')) return;
+                try {
+                    const resp = await fetch('/api/files/' + id, { method: 'DELETE' });
+                    if (resp.ok) location.reload();
+                    else alert('删除失败');
+                } catch (err) {
+                    alert('删除失败: ' + err.message);
+                }
+            }
+        });
     </script>
 </body>
 </html>

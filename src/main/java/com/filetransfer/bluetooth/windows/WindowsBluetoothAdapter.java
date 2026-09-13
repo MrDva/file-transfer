@@ -1,17 +1,19 @@
 package com.filetransfer.bluetooth.windows;
 
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
 import com.filetransfer.bluetooth.spi.BluetoothAdapter;
 import com.filetransfer.config.BluetoothConfig;
 import com.filetransfer.model.BluetoothDevice;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.PointerByReference;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
 
 @Component
 public class WindowsBluetoothAdapter implements BluetoothAdapter {
@@ -19,6 +21,7 @@ public class WindowsBluetoothAdapter implements BluetoothAdapter {
     private final BluetoothApi api;
     private final BluetoothConfig config;
 
+    @Autowired
     public WindowsBluetoothAdapter(BluetoothConfig config) {
         this(config, BluetoothApi.INSTANCE);
     }
@@ -34,9 +37,11 @@ public class WindowsBluetoothAdapter implements BluetoothAdapter {
         p.write();
         PointerByReference hRadio = new PointerByReference();
         try {
-            int hr = api.BluetoothFindFirstRadio(p.getPointer(), hRadio);
-            if (hr != 0) return false;
-            api.BluetoothFindRadioClose(hRadio.getValue());
+            // BluetoothFindFirstRadio returns HBLUETOOTH_RADIO_FIND (HANDLE);
+            // NULL means no radio found.
+            Pointer handle = api.BluetoothFindFirstRadio(p.getPointer(), hRadio);
+            if (handle == null) return false;
+            api.BluetoothFindRadioClose(handle);
             return true;
         } catch (Throwable t) {
             log.warn("Windows Bluetooth adapter probe failed: {}", t.getMessage());
@@ -52,8 +57,11 @@ public class WindowsBluetoothAdapter implements BluetoothAdapter {
         info.write();
         PointerByReference hFind = new PointerByReference();
         try {
-            int hr = api.BluetoothFindFirstDevice(p.getPointer(), info.getPointer());
-            if (hr != 0) return result;
+            // BluetoothFindFirstDevice returns a HANDLE (NULL if no devices found),
+            // NOT an HRESULT. Non-NULL means the first device was found.
+            Pointer handle = api.BluetoothFindFirstDevice(p.getPointer(), info.getPointer());
+            if (handle == null) return result;
+            hFind.setValue(handle);
             do {
                 info.read();
                 String mac = parseMac(info.address);
@@ -61,8 +69,8 @@ public class WindowsBluetoothAdapter implements BluetoothAdapter {
                 result.add(new BluetoothDevice(name.isEmpty() ? "Bluetooth Device" : name, mac, true, null));
                 info = new BluetoothDeviceInfo();
                 info.write();
-                hr = api.BluetoothFindNextDevice(hFind.getValue(), info.getPointer());
-            } while (hr == 0);
+                // BluetoothFindNextDevice returns BOOL: TRUE (non-zero) = found, FALSE = done
+            } while (api.BluetoothFindNextDevice(hFind.getValue(), info.getPointer()) != 0);
         } catch (Throwable t) {
             log.warn("Windows paired-device enumeration failed: {}", t.getMessage());
         } finally {

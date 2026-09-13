@@ -38,6 +38,10 @@ bluetooth:
   auto-receive: true
   scan-timeout: 10
   poll-interval: 5000
+  # Windows-only: receive dir for files pushed via BluetoothSendFile.
+  # On Windows, if receive-dir is still the Unix default /tmp/obexd at startup,
+  # it is auto-overridden to this value (user customizations are preserved).
+  windows-receive-dir: ${user.home}\.file-transfer\bluetooth-received
 
 # USB config
 usb:

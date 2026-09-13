@@ -1,14 +1,16 @@
 package com.filetransfer.service;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
 class BluetoothCommandExecutorTest {
@@ -59,7 +61,8 @@ class BluetoothCommandExecutorTest {
 
         // Then
         assertNotNull(path);
-        assertTrue(path.endsWith("scripts/obex-send.py"), "Path should end with scripts/obex-send.py");
+        // Use platform-agnostic check: the path must end with the script filename
+        assertTrue(path.endsWith("obex-send.py"), "Path should end with obex-send.py but was: " + path);
     }
 
     @Test

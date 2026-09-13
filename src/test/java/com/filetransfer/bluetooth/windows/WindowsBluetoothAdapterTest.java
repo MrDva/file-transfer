@@ -1,15 +1,18 @@
 package com.filetransfer.bluetooth.windows;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import org.mockito.Mock;
+import static org.mockito.Mockito.when;
+import org.mockito.MockitoAnnotations;
+
 import com.filetransfer.bluetooth.spi.BluetoothAdapter;
 import com.filetransfer.config.BluetoothConfig;
-import com.filetransfer.model.BluetoothDevice;
-import org.junit.jupiter.api.*;
-import org.mockito.*;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import com.sun.jna.Pointer;
 
 class WindowsBluetoothAdapterTest {
     @Mock BluetoothConfig config;
@@ -23,14 +26,14 @@ class WindowsBluetoothAdapterTest {
 
     @Test void isAdapterAvailable_trueWhenRadioFound() {
         when(api.BluetoothFindFirstRadio(any(), any()))
-            .thenReturn(0);
+            .thenReturn(new Pointer(0x1234));
         when(api.BluetoothFindRadioClose(any())).thenReturn(0);
         assertTrue(adapter.isAdapterAvailable());
     }
 
     @Test void isAdapterAvailable_falseWhenNoRadio() {
         when(api.BluetoothFindFirstRadio(any(), any()))
-            .thenReturn(259); // ERROR_NO_MORE_ITEMS
+            .thenReturn(null); // NULL handle = no radio found
         assertFalse(adapter.isAdapterAvailable());
     }
 
@@ -42,13 +45,13 @@ class WindowsBluetoothAdapterTest {
 
     @Test void getPairedDevices_returnsNormalizedList() {
         when(api.BluetoothFindFirstDevice(any(), any()))
-            .thenReturn(259);
+            .thenReturn(null); // NULL handle = no devices found
         assertTrue(adapter.getPairedDevices().isEmpty());
     }
 
     @Test void getPairedDevices_emptyWhenNoDevices() {
         when(api.BluetoothFindFirstDevice(any(), any()))
-            .thenReturn(259);
+            .thenReturn(null); // NULL handle = no devices found
         assertTrue(adapter.getPairedDevices().isEmpty());
     }
 
@@ -79,7 +82,7 @@ class WindowsBluetoothAdapterTest {
 
     @Test void getUnavailableReason_whenAdapterMissing() {
         when(api.BluetoothFindFirstRadio(any(), any()))
-            .thenReturn(259);
+            .thenReturn(null); // NULL handle = no radio found
         assertEquals("no-adapter", adapter.getUnavailableReason());
     }
 }
