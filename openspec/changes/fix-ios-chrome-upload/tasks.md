@@ -21,6 +21,6 @@
 
 ## 4. 实机验证（用户执行）
 
-- [ ] 4.1 iPhone Chrome：选择照片（相机/相册）→ 出现文件信息 → 上传成功
-- [ ] 4.2 iPad Chrome：选择非图片文件 → 出现文件信息 → 上传成功
-- [ ] 4.3 桌面 Chrome 与 Android Chrome 回归无异常（行为不变）
+- [x] 4.1 iPhone Chrome：选择照片（相机/相册）→ 出现文件信息 → 上传成功
+- [x] 4.2 iPad Chrome：选择非图片文件 → 出现文件信息 → 上传成功
+- [x] 4.3 桌面 Chrome 与 Android Chrome 回归无异常（行为不变）
