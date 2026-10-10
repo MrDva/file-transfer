@@ -2321,6 +2321,27 @@ git commit -m "docs: complete multi-file upload/download tasks checklist"
 8. **413 响应体为空**：容器级 multipart 超限（单文件 > `max-file-size`）在解析阶段被 Tomcat 拒绝，控制器内 `@ExceptionHandler` 无法介入，响应为 `413` + `Content-Length: 0`（`Connection: close`）。前端用兜底文案「文件超过 500MB 上限」展示失败原因，满足设计 B16；若将来要求服务端 JSON 文案也到达客户端，需要新增（全局或按包的）`@ControllerAdvice`——设计 §2.5 有意把处理器限制在 `FileController` 内以缩小影响面，故本 change 不采用。
 9. **批量下载超出上限时不做前端拦截**：工具条只展示「一次最多 N 个」提示，勾选超过 200 个仍会提交，由服务端返回 400 错误页（HTML 路径）。这是设计 §4 的刻意取舍（服务端为上限唯一事实源）。
 
+## 代码审查记录（review_mode: standard，Comet review gate）
+
+- 范围：`fab2efb..HEAD`（整 change），审查人：主会话内自审（本环境无后台 subagent 调度能力，按 Comet 允许的降级方式执行 `requesting-code-review` 清单）。
+- 覆盖：安全（zip-slip、响应注入、私密文件隔离、响应头）、正确性（去重/上限/全无或全有/异步与流生命周期）、边界（空/空白/未知/私密/磁盘缺失/重名/中文名）、回归（单文件上传下载预览删除、iOS 覆盖层约束、DI 构造点）、测试充分性。
+
+| 编号 | 级别 | 发现 | 处置 |
+|---|---|---|---|
+| F1 | Important（本次改动内） | `index.html` 的 `refreshSelection()` 按「所有勾选的复选框」计数，而 `syncCounterpart()` 会同步另一套布局 → 勾选 2 个文件显示「已选 4 个文件」，全选的计数与上限提示失真 | **已修复**（`8e12c08`）：新增 `selectedValues()` 按文件 id 去重，计数/按钮可用性/提交守卫均改用去重集合；先加静态回归断言（RED）再修复，CDP 仿真复跑 24/24 PASS |
+| F2 | Minor（接受） | 容器级 multipart 超限（>500MB）由 Tomcat 在解析阶段拒绝，控制器内 `@ExceptionHandler` 不生效 → 413 响应体为空 | 接受并记入「已知限制 8」：用户可见文案由前端兜底「文件超过 500MB 上限」保证（设计 B16「该项 ❌ 且含 500MB」成立，CDP 实测）；服务端 JSON 文案需要全局 `@ControllerAdvice`，与设计 §2.5 的收窄影响面取舍冲突，留待需要时另议 |
+| F3 | Important（**既有缺陷，非本次引入**） | `index.html` 预览模态把 `th:data-name="${file.originalName}"`（文件名）与 `data-type`（上传时客户端提供的 Content-Type）直接拼进 `body.innerHTML`（`alt`/`type` 属性位置）→ 同局域网任何设备上传特制文件名或 Content-Type 后，受害者点「预览」即执行脚本（存储型 XSS 面） | **不在本 change 内修复**：已用 `git show fab2efb:…` 确认该写法在基线就存在，且本次 diff 未触碰预览相关行（范围纪律，见 Task 11 Step 3）。修复属独立缺陷 → 列入下方「后续候选」并已在交付说明中报告用户；修法：这些位置改用 `textContent`/DOM 属性 API 或 `escapeHtml` |
+| F4 | Info（接受） | 两个模板测试都是静态文本断言，无法覆盖 JS 运行时行为（`syncCounterpart`/`refreshSelection` 的逻辑只能靠文本存在性断言把守），F1 正是由此漏出 | 接受：本 change 用 headless Chrome + CDP 行为仿真补足（24/24 PASS，含一次点击只激活一次选择器、计数、跨布局同步、下载落盘）；若要长期回归，需要引入浏览器级测试依赖（另开 change） |
+
+- 结论：**无 CRITICAL**；F1 已在进入 verify 前修复并复验；F2/F4 记录接受理由与影响范围；F3 为范围外既有缺陷，已明确记录与上报。
+
+## 后续候选（不在本 change 内扩展）
+
+1. **预览模态 XSS 加固**（F3）：`index.html` 预览用 `innerHTML` 拼接文件名 / Content-Type，建议另开 change 改为 DOM 属性或转义，并在上传侧对 `MultipartFile#getContentType` 做白名单。
+2. **服务端 413 文案直达客户端**（F2）：如产品要求 413 响应体带中文 JSON，需要全局或按包的 `@ControllerAdvice`（会走出设计 §2.5 的收窄影响面取舍）。
+3. **前端上限拦截**：当前超过 `max-files` 的勾选要等服务端 400 才提示（「已知限制 9」）；如需即时反馈可在 `refreshSelection()` 里按上限禁用按钮。
+4. **浏览器级模板测试**（F4）：把 CDP 仿真脚本沉淀成可重复的自动化测试（需要引入 headless 浏览器依赖）。
+
 ## Task 9 / Task 10 自动化证据（本机实测）
 
 执行环境：Ubuntu + OpenJDK 21.0.12 + Chrome 154（headless + CDP）+ Maven 3.8.7；主实例 `mvn -DskipTests spring-boot:run`（8080），413 用例使用第二个实例（8081，1KB 上限 + 独立 H2/上传目录）。
