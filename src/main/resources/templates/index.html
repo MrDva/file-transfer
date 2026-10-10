@@ -81,11 +81,30 @@
                     <p>暂无文件，点击右上角"上传文件"开始分享</p>
                 </div>
                 <div th:unless="${#lists.isEmpty(files)}">
+                    <!-- 批量下载工具条：唯一表单，只包住控件本身（严禁把表单扩展到包住文件列表，
+                         否则 .preview-btn / .delete-btn 没有 type 属性会变成提交按钮） -->
+                    <form id="batchDownloadForm" method="get" action="/api/files/download-zip"
+                          class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" id="selectAllCheckbox">
+                            <label class="form-check-label" for="selectAllCheckbox">全选</label>
+                        </div>
+                        <span class="text-muted small" id="selectionCount">已选 0 个文件</span>
+                        <button type="submit" class="btn btn-sm btn-primary" id="batchDownloadBtn" disabled>📦 批量下载 ZIP</button>
+                        <span class="text-muted small" th:text="'（一次最多 ' + ${maxFiles} + ' 个）'">（一次最多 200 个）</span>
+                    </form>
                     <!-- 手机端：卡片式文件列表 -->
                     <div class="mobile-file-card">
                         <div th:each="file : ${files}" class="card">
                             <div class="card-body">
-                                <div class="file-name">📄 <span th:text="${file.originalName}">filename</span></div>
+                                <div class="file-name">
+                                    <div class="form-check form-check-inline me-1 mb-0">
+                                        <input class="form-check-input batch-select" type="checkbox" name="ids"
+                                               form="batchDownloadForm" th:value="${file.id}"
+                                               th:aria-label="'选择 ' + ${file.originalName}">
+                                    </div>
+                                    📄 <span th:text="${file.originalName}">filename</span>
+                                </div>
                                 <div class="file-meta d-flex justify-content-between mt-1">
                                     <span th:text="${fileSizeFormatter.format(file.fileSize)}">1.5 MB</span>
                                     <span th:text="${#temporals.format(file.createdAt, 'yyyy-MM-dd HH:mm')}">2024-01-01 12:00</span>
@@ -117,6 +136,9 @@
                             <tbody>
                                 <tr th:each="file : ${files}">
                                     <td>
+                                        <input class="form-check-input batch-select me-2" type="checkbox" name="ids"
+                                               form="batchDownloadForm" th:value="${file.id}"
+                                               th:aria-label="'选择 ' + ${file.originalName}">
                                         <span class="file-icon">📄</span>
                                         <span th:text="${file.originalName}">filename</span>
                                     </td>
@@ -294,6 +316,63 @@
                 el.src = '';
             });
         });
+
+        // ===== 批量下载：全选、计数与提交守卫 =====
+        const batchForm = document.getElementById('batchDownloadForm');
+        const selectAll = document.getElementById('selectAllCheckbox');
+        const downloadBtn = document.getElementById('batchDownloadBtn');
+        const countLabel = document.getElementById('selectionCount');
+
+        const allCheckboxes = () => Array.from(document.querySelectorAll('.batch-select'));
+
+        /** 可见布局中的复选框：.mobile-file-card 在 ≥769px 时 display:none，反之 .desktop-table 隐藏。 */
+        function visibleCheckboxes() {
+            const mobileList = document.querySelector('.mobile-file-card');
+            const mobileVisible = mobileList ? getComputedStyle(mobileList).display !== 'none' : false;
+            return allCheckboxes().filter(cb => cb.closest('.mobile-file-card') ? mobileVisible : !mobileVisible);
+        }
+
+        /** 同一文件在两套布局里的复选框保持同步，避免计数与提交集合不一致。 */
+        function syncCounterpart(cb) {
+            allCheckboxes().forEach(other => {
+                if (other !== cb && other.value === cb.value) other.checked = cb.checked;
+            });
+        }
+
+        function refreshSelection() {
+            const checked = allCheckboxes().filter(cb => cb.checked);
+            countLabel.textContent = `已选 ${checked.length} 个文件`;
+            downloadBtn.disabled = checked.length === 0;
+            const visible = visibleCheckboxes();
+            const allVisibleChecked = visible.length > 0 && visible.every(cb => cb.checked);
+            selectAll.checked = allVisibleChecked;
+            selectAll.disabled = visible.length === 0;
+        }
+
+        // 文档级委托，而不是监听 batchForm：行内复选框虽然用 form="batchDownloadForm"
+        // 关联到表单，但它们位于表单的 DOM 之外（表格 / 卡片内），
+        // change 事件沿 DOM 树冒泡不会经过 <form>，绑在 form 上收不到。
+        document.addEventListener('change', (e) => {
+            if (!e.target.classList || !e.target.classList.contains('batch-select')) return;
+            syncCounterpart(e.target);
+            refreshSelection();
+        });
+
+        selectAll.addEventListener('change', () => {
+            visibleCheckboxes().forEach(cb => { cb.checked = selectAll.checked; syncCounterpart(cb); });
+            refreshSelection();
+        });
+
+        batchForm.addEventListener('submit', (e) => {
+            if (allCheckboxes().filter(cb => cb.checked).length === 0) {
+                e.preventDefault();
+                return;
+            }
+            downloadBtn.disabled = true;                     // 防重复提交
+            setTimeout(() => refreshSelection(), 1000);       // 页面不导航，稍后恢复可用
+        });
+
+        document.addEventListener('DOMContentLoaded', refreshSelection);
 
         function escapeHtml(unsafe) {
             const map = {

@@ -22,10 +22,10 @@
 
 ## 3. 前端：首页多选批量下载
 
-- [ ] 3.1 `index.html`：在桌面表格与移动卡片列表中为每个文件添加复选框，统一用 `form="batchDownloadForm"` 关联到页面上的 `<form id="batchDownloadForm" method="get" action="/api/files/download-zip">`
-- [ ] 3.2 `index.html`：新增全选/取消全选、已选计数与「批量下载」提交按钮；未选中任何文件时按钮禁用（不发起请求）
-- [ ] 3.3 `index.html`：确认复选框与「预览 / 单文件下载 / 删除」互不干扰，单文件下载仍走原有 `<a href="/api/files/{id}">`；**表单不得扩展到包住文件列表**（列表内「预览 / 删除」按钮没有 `type`，落入表单会误触发下载）
-- [ ] 3.4 `index.html`：工具条细节——表单与工具条放在 `th:unless="${#lists.isEmpty(files)}"` 内；行内复选框带 `name="ids"` 与 `form="batchDownloadForm"` 但**不带 `id`**；全选复选框**不带 `name`**；提交守卫 + 防重复提交；全选只作用于当前可见布局并按文件 id 同步另一套布局的复选框，保证计数与提交集合一致；展示 `${maxFiles}` 上限提示
+- [x] 3.1 `index.html`：在桌面表格与移动卡片列表中为每个文件添加复选框，统一用 `form="batchDownloadForm"` 关联到页面上的 `<form id="batchDownloadForm" method="get" action="/api/files/download-zip">`
+- [x] 3.2 `index.html`：新增全选/取消全选、已选计数与「批量下载」提交按钮；未选中任何文件时按钮禁用（不发起请求）
+- [x] 3.3 `index.html`：确认复选框与「预览 / 单文件下载 / 删除」互不干扰，单文件下载仍走原有 `<a href="/api/files/{id}">`；**表单不得扩展到包住文件列表**（列表内「预览 / 删除」按钮没有 `type`，落入表单会误触发下载）
+- [x] 3.4 `index.html`：工具条细节——表单与工具条放在 `th:unless="${#lists.isEmpty(files)}"` 内；行内复选框带 `name="ids"` 与 `form="batchDownloadForm"` 但**不带 `id`**；全选复选框**不带 `name`**；提交守卫 + 防重复提交；全选只作用于当前可见布局并按文件 id 同步另一套布局的复选框，保证计数与提交集合一致；展示 `${maxFiles}` 上限提示
 
 
 ## 4. 自动化测试
