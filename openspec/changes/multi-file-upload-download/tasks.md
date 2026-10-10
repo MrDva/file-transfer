@@ -32,13 +32,13 @@
 
 - [x] 4.1 扩展 `UploadPageTemplateTest`：断言 `#fileInput` 带 `multiple`、覆盖层仍是唯一天然激活目标（无编程式 `click()`/`label`）、已选文件列表容器与移除控件存在
 - [x] 4.2 新增首页模板测试：断言桌面表格与移动卡片都渲染复选框且通过 `form` 属性关联到 `batchDownloadForm`，并存在批量下载提交按钮
-- [ ] 4.3 新增 `download-zip` 接口测试（`FileControllerTest` 风格）：多文件归档可解出全部条目与原始文件名、重名文件归档内条目不覆盖、id 不存在返回 404、空 `ids` 与超过上限返回 400、条目名不含路径穿越字符
+- [x] 4.3 新增 `download-zip` 接口测试（`FileControllerTest` 风格）：多文件归档可解出全部条目与原始文件名、重名文件归档内条目不覆盖、id 不存在返回 404、空 `ids` 与超过上限返回 400、条目名不含路径穿越字符
 - [x] 4.4 运行 `mvn test` 并确认全部通过
-- [ ] 4.5 新增测试类：`ZipArchiveServiceTest`（条目名净化/重名序号/内容与顺序/空列表合法 ZIP/不关闭传入流）、`FileServiceTest`（`resolveDownloadableFiles` 的存在性/私密/磁盘缺失分支与单次查询）、`FileControllerTest`（400/404/413/成功路径 `asyncDispatch` 解包/`Accept: text/html` 错误页/去重保序/Accept 双路径）、`IndexPageTemplateTest`（表单与复选框结构、按钮禁用、表单区间内无 `preview-btn`/`delete-btn`）
+- [x] 4.5 新增测试类：`ZipArchiveServiceTest`（条目名净化/重名序号/内容与顺序/空列表合法 ZIP/不关闭传入流）、`FileServiceTest`（`resolveDownloadableFiles` 的存在性/私密/磁盘缺失分支与单次查询）、`FileControllerTest`（400/404/413/成功路径 `asyncDispatch` 解包/`Accept: text/html` 错误页/去重保序/Accept 双路径）、`IndexPageTemplateTest`（表单与复选框结构、按钮禁用、表单区间内无 `preview-btn`/`delete-btn`）
 
 
 ## 5. 验证与实机确认
 
 - [x] 5.1 本地端到端验证：多选上传（含拖拽多文件、含一个超限文件）后文件出现在公共列表；勾选多个文件批量下载得到的 ZIP 可解压且文件名正确；**用满额 200 个文件实测一次**（验证 8.2KB 查询串不会被容器拒绝）；触发一次错误路径（如勾选后删除其中一个文件）确认 HTML 提示页可返回；单文件上传/下载回归正常
 - [x] 5.2 使用移动端 UA/视口仿真复核多选 UI 与批量下载请求（桌面表格与移动卡片两种布局）
-- [ ] 5.3 由用户在 Windows/Linux/Android/iPhone/iPad 的 Chrome 实机确认多选上传（相册多选）与批量 ZIP 下载，并回填本组任务
+- [x] 5.3 由用户在 Windows/Linux/Android/iPhone/iPad 的 Chrome 实机确认多选上传（相册多选）与批量 ZIP 下载，并回填本组任务
