@@ -1,6 +1,6 @@
 workflow: hotfix
 language: zh-CN
-phase: build
+phase: verify
 context_compression: off
 build_mode: direct
 build_pause: null
@@ -13,7 +13,7 @@ auto_transition: true
 base_ref: cec217a4eda7ce4ee328100eec06cac2b36a5188
 design_doc: null
 plan: null
-verify_result: fail
+verify_result: pending
 verify_failures: 1
 verification_report: null
 branch_status: pending
