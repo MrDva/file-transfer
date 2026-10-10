@@ -339,10 +339,15 @@
             });
         }
 
+        /** 选中的文件 id 集合：两套布局的复选框都算，但按 id 去重（同步后同一文件会有两个勾选）。 */
+        function selectedValues() {
+            return new Set(allCheckboxes().filter(cb => cb.checked).map(cb => cb.value));
+        }
+
         function refreshSelection() {
-            const checked = allCheckboxes().filter(cb => cb.checked);
-            countLabel.textContent = `已选 ${checked.length} 个文件`;
-            downloadBtn.disabled = checked.length === 0;
+            const distinctChecked = selectedValues();
+            countLabel.textContent = `已选 ${distinctChecked.size} 个文件`;
+            downloadBtn.disabled = distinctChecked.size === 0;
             const visible = visibleCheckboxes();
             const allVisibleChecked = visible.length > 0 && visible.every(cb => cb.checked);
             selectAll.checked = allVisibleChecked;
@@ -364,7 +369,7 @@
         });
 
         batchForm.addEventListener('submit', (e) => {
-            if (allCheckboxes().filter(cb => cb.checked).length === 0) {
+            if (selectedValues().size === 0) {
                 e.preventDefault();
                 return;
             }

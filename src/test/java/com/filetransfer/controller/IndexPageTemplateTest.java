@@ -116,6 +116,16 @@ class IndexPageTemplateTest {
     }
 
     @Test
+    @DisplayName("计数按去重后的文件数，而非两套布局的复选框数")
+    void selectionCountShouldCountDistinctFiles() {
+        assertTrue(containsLiteral("function selectedValues()"),
+                "应有 selectedValues()：两套布局同步后同一文件会有两个勾选，计数必须按 id 去重");
+        assertTrue(containsLiteral("const distinctChecked = selectedValues();"),
+                "refreshSelection 必须用去重后的集合计数与判定按钮可用性");
+        assertTrue(containsLiteral("已选 ${distinctChecked.size} 个文件"), "计数文案应使用去重后的文件数");
+    }
+
+    @Test
     @DisplayName("脚本：可见布局判定、文档级 change 委托与提交守卫")
     void scriptShouldGuardSubmitAndDelegateChange() {
         assertTrue(containsLiteral("document.querySelectorAll('.batch-select')"),
