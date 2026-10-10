@@ -13,9 +13,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class FileService {
@@ -95,8 +98,33 @@ public class FileService {
         return uploadDir;
     }
 
+    /** 存储路径解析：批量下载与归档服务复用的唯一入口。 */
+    public Path resolveStoredPath(FileMeta fileMeta) {
+        return uploadPath.resolve(fileMeta.getStoredPath());
+    }
+
+    /**
+     * 批量下载的语义校验：全部 id 都满足「存在 + 公共 + 磁盘上是普通文件」时
+     * 返回按请求顺序排列的元数据；任一不满足返回 {@code Optional.empty()}（调用方映射为 404）。
+     */
+    public Optional<List<FileMeta>> resolveDownloadableFiles(List<String> ids) {
+        Map<String, FileMeta> found = fileMetaRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(FileMeta::getId, meta -> meta));   // 单次查询，避免 N+1
+        List<FileMeta> result = new ArrayList<>(ids.size());
+        for (String id : ids) {
+            FileMeta meta = found.get(id);
+            if (meta == null
+                    || Boolean.TRUE.equals(meta.getIsPrivate())
+                    || !Files.isRegularFile(resolveStoredPath(meta))) {
+                return Optional.empty();
+            }
+            result.add(meta);
+        }
+        return Optional.of(result);
+    }
+
     public String getAbsolutePath(FileMeta fileMeta) {
-        return uploadPath.resolve(fileMeta.getStoredPath()).toAbsolutePath().toString();
+        return resolveStoredPath(fileMeta).toAbsolutePath().toString();
     }
 
     public List<FileMeta> getFilesBySource(String source) {
