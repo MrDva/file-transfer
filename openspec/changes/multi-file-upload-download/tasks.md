@@ -8,7 +8,7 @@
 - [x] 1.2 在 `ZipArchiveService` 中实现归档条目名规则：`sanitizeEntryName` 取 basename、去控制字符、`:`→`_`、剥离前导点、空则退化为 `file`；`uniqueEntryName` 对同名（大小写不敏感）在扩展名前追加 `(1)`、`(2)`，保证不覆盖
 - [x] 1.3 在 `FileController` 中新增 `GET /api/files/download-zip`，接收重复参数 `ids`；空列表或超过上限返回 400，未知 id / 私密文件 / 磁盘缺失返回 404，且**全部校验在构造响应前完成**（不返回部分归档）；成功时以 `application/zip` 返回流式响应体（`ResponseEntity<StreamingResponseBody>`），并用 `Content-Disposition: attachment` 给出 ASCII 归档名 `file-transfer-<yyyyMMddHHmmss>.zip`（同时保留 `filename*=UTF-8''` 形式），附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff`
 - [x] 1.4 `FileController`：错误响应按 `Accept` 分流——含 `text/html` 时返回极简 HTML 提示页（固定文案 + 「返回文件列表」链接，不回显任何请求参数），否则返回 `application/json` 的 `{"error","message"}`
-- [ ] 1.5 在 `application.yml` 增加 `file.batch-download.max-files: 200` 与 `server.max-http-request-header-size: 64KB`（后者必需：200 个 id 的查询串约 8.2KB，超过 Tomcat 默认 8192B 请求行上限会被判 400），由 `FileController` 的 `@Value` 与 `HomeController` 构造参数注入；`HomeController#home` 把该值放入模型（`maxFiles`），使服务端配置成为上限的唯一事实源
+- [x] 1.5 在 `application.yml` 增加 `file.batch-download.max-files: 200` 与 `server.max-http-request-header-size: 64KB`（后者必需：200 个 id 的查询串约 8.2KB，超过 Tomcat 默认 8192B 请求行上限会被判 400），由 `FileController` 的 `@Value` 与 `HomeController` 构造参数注入；`HomeController#home` 把该值放入模型（`maxFiles`），使服务端配置成为上限的唯一事实源
 - [x] 1.6 `FileController` 增加 `@ExceptionHandler(MaxUploadSizeExceededException.class)`：返回 413 与中文说明（文件超过服务端允许的最大大小），供上传页展示明确的失败原因
 
 ## 2. 前端：上传页多选上传

@@ -2300,6 +2300,7 @@ git commit -m "docs: complete multi-file upload/download tasks checklist"
 | Task 2（返回类型） | 计划 / 设计草图的 `public ResponseEntity<?> downloadZip(...)` 与内联 `return errorResponse(...)` | 由测试 `request().asyncStarted()` 暴露的缺陷：spring-webmvc 6.1.6 的 `StreamingResponseBodyReturnValueHandler.supportsReturnType` 只在**泛型可解析为 `StreamingResponseBody`**（`ResolvableType…getGeneric(0).resolve()`）时启用异步；`ResponseEntity<?>` 解析为 null → 落到消息转换器路径，`asyncStarted` 恒为 false。改为 `ResponseEntity<StreamingResponseBody>`，校验失败抛 `BatchDownloadException` 并由同控制器 `@ExceptionHandler` 复用 `errorResponse(...)` 生成双路径响应（对外状态码/报文不变，11 个单测全绿） |
 | Task 2（Accept 获取） | 设计草图的 `@ExceptionHandler` 若用 `@RequestHeader` 取 `Accept` | `ExceptionHandlerExceptionResolver` 的默认参数解析器不含 `@RequestHeader`（只有 ServletRequest/ServletResponse、SessionAttribute、RequestAttribute、RedirectAttributes、Model、Principal 等），会因参数解析失败而放弃处理并原样抛异常；handler 改为注入 `HttpServletRequest` 并用 `request.getHeader(HttpHeaders.ACCEPT)` |
 | Task 2（HTML 错误页编码） | 设计草图用 `contentType(MediaType.TEXT_HTML)` | 不带 `charset` 时容器按 ISO-8859-1 写出，中文错误文案乱码（`MockMvc` 的 `content().string()` 与真实浏览器都会受影响）；改为 `text/html;charset=UTF-8`，`contentTypeCompatibleWith(TEXT_HTML)` 断言仍成立 |
+| Task 3 | 计划未定义测试（仅 `mvn -DskipTests compile`）；未为该任务新写单测 | 该任务是配置与 DI 接线（两个 YAML 键 + 构造器 `@Value` + 模型属性），属 TDD 的配置类例外；行为由 Task 2 的单测（`@TestPropertySource(file.batch-download.max-files=200)` + 200/201 边界）、Task 7 的 `${maxFiles}` 模板断言、Task 9 的 E2E（200 个 UUID 查询串实测，验证 `max-http-request-header-size: 64KB`）覆盖 |
 
 ## 已知限制与未覆盖项
 
