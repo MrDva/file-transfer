@@ -30,7 +30,7 @@
 
 ## 4. 自动化测试
 
-- [ ] 4.1 扩展 `UploadPageTemplateTest`：断言 `#fileInput` 带 `multiple`、覆盖层仍是唯一天然激活目标（无编程式 `click()`/`label`）、已选文件列表容器与移除控件存在
+- [x] 4.1 扩展 `UploadPageTemplateTest`：断言 `#fileInput` 带 `multiple`、覆盖层仍是唯一天然激活目标（无编程式 `click()`/`label`）、已选文件列表容器与移除控件存在
 - [ ] 4.2 新增首页模板测试：断言桌面表格与移动卡片都渲染复选框且通过 `form` 属性关联到 `batchDownloadForm`，并存在批量下载提交按钮
 - [ ] 4.3 新增 `download-zip` 接口测试（`FileControllerTest` 风格）：多文件归档可解出全部条目与原始文件名、重名文件归档内条目不覆盖、id 不存在返回 404、空 `ids` 与超过上限返回 400、条目名不含路径穿越字符
 - [ ] 4.4 运行 `mvn test` 并确认全部通过

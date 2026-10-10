@@ -99,4 +99,85 @@ class UploadPageTemplateTest {
         assertTrue(cssRule("\\.upload-cta").contains("pointer-events:none"),
                 ".upload-cta 应设置 pointer-events: none 使点击穿透到覆盖层 input");
     }
+
+    private static boolean containsLiteral(String literal) {
+        return TEMPLATE.contains(literal);
+    }
+
+    @Test
+    @DisplayName("#fileInput 应允许一次选择多个文件")
+    void fileInputShouldAllowMultipleSelection() {
+        Matcher tagMatcher = Pattern.compile("<input[^>]*id=\"fileInput\"[^>]*>", Pattern.DOTALL).matcher(TEMPLATE);
+        assertTrue(tagMatcher.find(), "未找到 <input id=\"fileInput\"> 元素");
+        assertTrue(tagMatcher.group().contains("multiple"),
+                "#fileInput 需要 multiple 才能多选；除此之外 iOS 相关结构不应改动");
+    }
+
+    @Test
+    @DisplayName("已选文件列表必须位于 .upload-area 之外")
+    void selectionListMustBeOutsideUploadArea() {
+        int areaStart = TEMPLATE.indexOf("<div class=\"upload-area\" id=\"uploadArea\">");
+        assertTrue(areaStart >= 0, "未找到 #uploadArea");
+        int ctaEnd = TEMPLATE.indexOf("</button>", areaStart);
+        int areaEnd = TEMPLATE.indexOf("</div>", ctaEnd);      // .upload-area 的结束标签
+        int selectionCard = TEMPLATE.indexOf("id=\"selectionCard\"");
+        assertTrue(selectionCard > 0, "未找到 #selectionCard");
+        assertTrue(selectionCard > areaEnd,
+                "#selectionCard 必须在 .upload-area 之外：放在覆盖层内会被 input 吃掉点击（iOS 上等于二次激活）");
+
+        assertTrue(containsLiteral("id=\"selectionSummary\""), "缺少 #selectionSummary（数量 + 合计大小）");
+        assertTrue(containsLiteral("id=\"selectedFileList\""), "缺少 #selectedFileList");
+        assertTrue(containsLiteral("id=\"clearSelectionBtn\""), "缺少 #clearSelectionBtn");
+    }
+
+    @Test
+    @DisplayName("脚本不应再引用单文件时代的标识符")
+    void scriptShouldNotReferenceSingleFileIdentifiers() {
+        // 词边界写法：selectedFiles / selectedFileList / formatFileSize 都是新代码里的正常名字，不能被误伤
+        String[] removed = {"\\bfileInfo\\b", "\\bfileName\\b", "\\bfileSize\\b", "\\bselectedFile\\b",
+                "\\bshareLinkArea\\b", "\\bshareLinkInput\\b", "\\bcopyShareLink\\b",
+                "showResult\\(", "clearFile\\(", "selectFile\\(", "uploadFile\\("};
+        for (String name : removed) {
+            assertFalse(contains(name), "upload.html 仍引用已删除的标识符：" + name);
+        }
+    }
+
+    @Test
+    @DisplayName("批量上传函数、状态徽标与结果区元素应齐全")
+    void batchUploadScriptShouldExist() {
+        String[] functions = {"function applySelection(", "function renderSelection(", "function renderItem(",
+                "function uploadAll(", "function uploadOne(", "function setProgress(", "function renderFailures(",
+                "function renderShareLinks(", "function copyLink(", "function copyAllLinks(", "function resetUpload("};
+        for (String fn : functions) {
+            assertTrue(containsLiteral(fn), "缺少函数定义：" + fn);
+        }
+        assertTrue(containsLiteral("onclick=\"uploadAll()\""), "#uploadBtn 应调用 uploadAll()");
+        String[] statusBadges = {"'pending'", "'uploading'", "'success'", "'error'",
+                "text-bg-secondary", "text-bg-primary", "text-bg-success", "text-bg-danger"};
+        for (String badge : statusBadges) {
+            assertTrue(containsLiteral(badge), "缺少状态徽标映射：" + badge);
+        }
+        assertTrue(containsLiteral("id=\"failureList\""), "缺少 #failureList（失败项汇总）");
+        assertTrue(containsLiteral("id=\"shareLinksArea\""), "缺少 #shareLinksArea");
+        assertTrue(containsLiteral("id=\"shareLinkList\""), "缺少 #shareLinkList");
+        assertTrue(containsLiteral("id=\"copyAllLinksBtn\""), "缺少 #copyAllLinksBtn");
+    }
+
+    @Test
+    @DisplayName("不应使用 innerHTML 渲染文件名")
+    void shouldNotUseInnerHtml() {
+        // 用 \.innerHTML 而非裸词：Task 4 的实现里只有注释提到「禁止拼 innerHTML」
+        assertFalse(contains("\\.innerHTML"),
+                "upload.html 不应出现 .innerHTML：文件名不可信，必须用 createElement/textContent");
+        assertTrue(containsLiteral("createElement("), "已选列表/结果区应通过 createElement 构造 DOM");
+        assertTrue(containsLiteral("textContent"), "文件名必须用 textContent 写入");
+    }
+
+    @Test
+    @DisplayName("上传过程中应禁用文件选择器与私密开关")
+    void shouldDisableInputsWhileUploading() {
+        assertTrue(contains("fileInput\\.disabled\\s*=\\s*true"), "上传中应禁用 #fileInput（而非脚本拦截 click）");
+        assertTrue(contains("'privateSwitch'\\)\\.disabled\\s*=\\s*true"),
+                "上传中应禁用 #privateSwitch：整批共享选择时的开关快照");
+    }
 }

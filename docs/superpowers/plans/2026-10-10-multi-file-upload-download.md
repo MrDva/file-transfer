@@ -2301,6 +2301,8 @@ git commit -m "docs: complete multi-file upload/download tasks checklist"
 | Task 2（Accept 获取） | 设计草图的 `@ExceptionHandler` 若用 `@RequestHeader` 取 `Accept` | `ExceptionHandlerExceptionResolver` 的默认参数解析器不含 `@RequestHeader`（只有 ServletRequest/ServletResponse、SessionAttribute、RequestAttribute、RedirectAttributes、Model、Principal 等），会因参数解析失败而放弃处理并原样抛异常；handler 改为注入 `HttpServletRequest` 并用 `request.getHeader(HttpHeaders.ACCEPT)` |
 | Task 2（HTML 错误页编码） | 设计草图用 `contentType(MediaType.TEXT_HTML)` | 不带 `charset` 时容器按 ISO-8859-1 写出，中文错误文案乱码（`MockMvc` 的 `content().string()` 与真实浏览器都会受影响）；改为 `text/html;charset=UTF-8`，`contentTypeCompatibleWith(TEXT_HTML)` 断言仍成立 |
 | Task 3 | 计划未定义测试（仅 `mvn -DskipTests compile`）；未为该任务新写单测 | 该任务是配置与 DI 接线（两个 YAML 键 + 构造器 `@Value` + 模型属性），属 TDD 的配置类例外；行为由 Task 2 的单测（`@TestPropertySource(file.batch-download.max-files=200)` + 200/201 边界）、Task 7 的 `${maxFiles}` 模板断言、Task 9 的 E2E（200 个 UUID 查询串实测，验证 `max-http-request-header-size: 64KB`）覆盖 |
+| Task 4 / Task 6（TDD 顺序） | 计划顺序为先改模板（Task 4）再扩展模板测试（Task 6） | Comet `tdd_mode: tdd` 要求先观察失败：把 Task 6 的 6 个断言提前写入 `UploadPageTemplateTest` → 观察 RED（10 个测试 6 失败，4 个 iOS 回归通过）→ 实现 Task 4 → GREEN（10/10）。Task 6 因此只剩「运行并提交测试文件」，断言字面量与计划完全一致（未增删断言） |
+| Task 4 Step 9（静态自检第 2 条） | 计划预期该 grep 只命中 `.upload-input` 与 `multiple` | 实现后还会命中 3 处新增的**非 file-input** click 监听（`#clearSelectionBtn`、列表项移除按钮、复制链接按钮）。它们都位于 `.upload-area` 之外且不调用 `fileInput.click()`，不构成 iOS 二次激活；iOS 约束由 `UploadPageTemplateTest` 的「无 `fileInput.click()`」「`#uploadArea` 无 click 监听」断言把守 |
 
 ## 已知限制与未覆盖项
 
