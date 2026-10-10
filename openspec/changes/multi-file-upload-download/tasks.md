@@ -13,12 +13,12 @@
 
 ## 2. 前端：上传页多选上传
 
-- [ ] 2.1 `upload.html`：给 `<input type="file" id="fileInput">` 添加 `multiple`；确认覆盖层与 `pointer-events:none` 按钮结构不变、页面内仍无任何编程式 `click()` 与 `<label for>` 转发
-- [ ] 2.2 `upload.html`：把单文件状态改为已选文件列表（数组，来自 `input.files`，新选择替换旧选择），渲染每项的文件名与大小，并提供逐项移除与清空
-- [ ] 2.3 `upload.html`：`uploadFile()` 改为按顺序逐文件 `POST /api/files/upload`（每请求 1 个文件），请求间以 Σ(已传/总量) 计算整体进度，按钮显示"上传中 (n/N)"，全部结束后按文件逐条展示成功/失败结果
-- [ ] 2.4 `upload.html`：拖拽分支改用 `dataTransfer.files` 全量文件；`private` 开关对本次选中的所有文件统一生效（每个文件各自的 `shareCode`）
-- [ ] 2.5 `upload.html`：上传成功后保留"继续上传"能力并正确重置已选列表、进度与结果区（失败项不提供重试入口，必须重新选择）
-- [ ] 2.6 `upload.html`：静态资源就绪——已选列表容器与移除控件放在 `.upload-area` 之外（避免被覆盖层遮挡造成二次激活）；列表项用 `createElement`/`textContent` 构造（不拼接 `innerHTML`）；上传开始时快照 `private` 开关、禁用该开关与 `fileInput`（上传中不得再激活选择器），并把失败原因逐项显示
+- [x] 2.1 `upload.html`：给 `<input type="file" id="fileInput">` 添加 `multiple`；确认覆盖层与 `pointer-events:none` 按钮结构不变、页面内仍无任何编程式 `click()` 与 `<label for>` 转发
+- [x] 2.2 `upload.html`：把单文件状态改为已选文件列表（数组，来自 `input.files`，新选择替换旧选择），渲染每项的文件名与大小，并提供逐项移除与清空
+- [x] 2.3 `upload.html`：`uploadFile()` 改为按顺序逐文件 `POST /api/files/upload`（每请求 1 个文件），请求间以 Σ(已传/总量) 计算整体进度，按钮显示"上传中 (n/N)"，全部结束后按文件逐条展示成功/失败结果
+- [x] 2.4 `upload.html`：拖拽分支改用 `dataTransfer.files` 全量文件；`private` 开关对本次选中的所有文件统一生效（每个文件各自的 `shareCode`）
+- [x] 2.5 `upload.html`：上传成功后保留"继续上传"能力并正确重置已选列表、进度与结果区（失败项不提供重试入口，必须重新选择）
+- [x] 2.6 `upload.html`：静态资源就绪——已选列表容器与移除控件放在 `.upload-area` 之外（避免被覆盖层遮挡造成二次激活）；列表项用 `createElement`/`textContent` 构造（不拼接 `innerHTML`）；上传开始时快照 `private` 开关、禁用该开关与 `fileInput`（上传中不得再激活选择器），并把失败原因逐项显示
 
 ## 3. 前端：首页多选批量下载
 

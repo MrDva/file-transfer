@@ -53,8 +53,8 @@
         .progress-bar {
             transition: width 0.3s ease;
         }
-        #fileInfo {
-            display: none;
+        #selectionCard {
+            display: none;   /* 未选文件时不占位，保持改造前「无文件时无卡片」的观感 */
         }
         .result-card {
             display: none;
@@ -63,6 +63,8 @@
             .upload-area { padding: 30px 20px !important; }
             .upload-area .upload-icon { font-size: 2.5rem !important; }
             .progress { height: 20px !important; }
+            .list-group-item { padding: 0.5rem 0.75rem; font-size: 0.9rem; }
+            .remove-file-btn { padding: 0.1rem 0.4rem; font-size: 0.75rem; }
         }
     </style>
 
@@ -84,23 +86,22 @@
                 <!-- 上传区域 -->
                 <div class="upload-area" id="uploadArea">
                     <div class="upload-icon">📂</div>
-                    <h5>拖拽文件到此处</h5>
-                    <p class="text-muted">或点击选择文件</p>
-                    <input type="file" id="fileInput" class="upload-input">
+                    <h5>拖拽一个或多个文件到此处</h5>
+                    <p class="text-muted">或点击选择文件（可多选）</p>
+                    <input type="file" id="fileInput" class="upload-input" multiple>
                     <button type="button" class="btn btn-primary mt-2 upload-cta">选择文件</button>
                 </div>
 
-                <!-- 文件信息 -->
-                <div id="fileInfo" class="card mt-3">
-                    <div class="card-body">
-                        <div class="d-flex align-items-center">
-                            <span style="font-size: 2rem;" class="me-3">📄</span>
-                            <div class="flex-grow-1">
-                                <h6 class="mb-1" id="fileName">filename</h6>
-                                <small class="text-muted" id="fileSize">0 B</small>
-                            </div>
-                            <button class="btn btn-sm btn-outline-danger" onclick="clearFile()">✕</button>
+                <!-- 已选文件列表：必须在 .upload-area 之外，否则会被覆盖层 input 遮住，
+                     点击「移除」会变成再一次原生激活（iOS 上会丢弃已选文件） -->
+                <div id="selectionCard" class="card mt-3">
+                    <div class="card-body p-0">
+                        <div class="d-flex justify-content-between align-items-center px-3 pt-3">
+                            <h6 class="mb-0" id="selectionSummary">已选 0 个文件（合计 0 B）</h6>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    id="clearSelectionBtn">清空</button>
                         </div>
+                        <ul class="list-group list-group-flush" id="selectedFileList"></ul>
                     </div>
                 </div>
 
@@ -113,7 +114,7 @@
                 </div>
 
                 <!-- 上传按钮 -->
-                <button class="btn btn-success btn-lg w-100 mt-3" id="uploadBtn" disabled onclick="uploadFile()">
+                <button class="btn btn-success btn-lg w-100 mt-3" id="uploadBtn" disabled onclick="uploadAll()">
                     📤 开始上传
                 </button>
 
@@ -128,12 +129,15 @@
                     <div class="card-body text-center">
                         <p style="font-size: 3rem;" id="resultIcon">✅</p>
                         <h5 id="resultTitle">上传成功！</h5>
-                        <div id="shareLinkArea" style="display: none;">
+                        <!-- 失败项汇总（文件名 + 原因），由 renderFailures() 填充 -->
+                        <div id="failureList" class="mt-3"></div>
+
+                        <!-- 私密分享链接：逐条「文件名 + 链接 + 复制」+「复制全部链接」 -->
+                        <div id="shareLinksArea" style="display: none;">
                             <p class="text-muted">私密分享链接（仅知道此链接的人可访问）：</p>
-                            <div class="input-group">
-                                <input type="text" class="form-control" id="shareLinkInput" readonly>
-                                <button class="btn btn-outline-primary" onclick="copyShareLink()">复制</button>
-                            </div>
+                            <div id="shareLinkList" class="text-start"></div>
+                            <button class="btn btn-sm btn-outline-primary mt-1" id="copyAllLinksBtn"
+                                    onclick="copyAllLinks()">复制全部链接</button>
                         </div>
                         <div class="mt-3 d-flex flex-wrap gap-2 justify-content-center">
                             <a href="/" class="btn btn-primary">返回首页</a>
@@ -150,17 +154,21 @@
     <script>
         const uploadArea = document.getElementById('uploadArea');
         const fileInput = document.getElementById('fileInput');
-        const fileInfo = document.getElementById('fileInfo');
-        const fileName = document.getElementById('fileName');
-        const fileSize = document.getElementById('fileSize');
+        const selectionCard = document.getElementById('selectionCard');
+        const selectionSummary = document.getElementById('selectionSummary');
+        const selectedFileList = document.getElementById('selectedFileList');
+        const clearSelectionBtn = document.getElementById('clearSelectionBtn');
         const uploadBtn = document.getElementById('uploadBtn');
         const progressBar = document.getElementById('progressBar');
         const progressBarInner = document.getElementById('progressBarInner');
         const resultCard = document.getElementById('resultCard');
-        const shareLinkArea = document.getElementById('shareLinkArea');
-        const shareLinkInput = document.getElementById('shareLinkInput');
+        const shareLinksArea = document.getElementById('shareLinksArea');
+        const shareLinkList = document.getElementById('shareLinkList');
+        const failureList = document.getElementById('failureList');
 
-        let selectedFile = null;
+        // { file, status: 'pending'|'uploading'|'success'|'error', reason, shareUrl }
+        let selectedFiles = [];
+        let uploading = false;
 
         // Drag and drop events
         uploadArea.addEventListener('dragover', (e) => {
@@ -176,7 +184,7 @@
             e.preventDefault();
             uploadArea.classList.remove('dragover');
             if (e.dataTransfer.files.length > 0) {
-                selectFile(e.dataTransfer.files[0]);
+                applySelection(Array.from(e.dataTransfer.files));   // 多文件：全量替换列表
             }
         });
 
@@ -184,28 +192,95 @@
         // 一次点击只产生一次激活（iOS WebKit 在二次激活时会丢弃用户选择的文件）。
 
         fileInput.addEventListener('change', () => {
+            // 在系统选择器里按「取消」时 files.length === 0：保留原列表不变
             if (fileInput.files.length > 0) {
-                selectFile(fileInput.files[0]);
+                applySelection(Array.from(fileInput.files));
             }
         });
 
-        function selectFile(file) {
-            selectedFile = file;
-            fileName.textContent = file.name;
-            fileSize.textContent = formatFileSize(file.size);
-            fileInfo.style.display = 'block';
-            uploadArea.classList.add('has-file');
-            uploadBtn.disabled = false;
+        clearSelectionBtn.addEventListener('click', clearSelection);
+
+        function applySelection(files) {
+            selectedFiles = files.map(f => ({ file: f, status: 'pending' }));
             resultCard.style.display = 'none';
             progressBar.style.display = 'none';
+            renderSelection();
         }
 
-        function clearFile() {
-            selectedFile = null;
-            fileInput.value = '';
-            fileInfo.style.display = 'none';
-            uploadArea.classList.remove('has-file');
-            uploadBtn.disabled = true;
+        function renderSelection() {
+            selectedFileList.textContent = '';
+            selectedFiles.forEach((item, index) => selectedFileList.appendChild(createItem(item, index)));
+
+            const totalBytes = selectedFiles.reduce((sum, i) => sum + i.file.size, 0);
+            selectionSummary.textContent = `已选 ${selectedFiles.length} 个文件（合计 ${formatFileSize(totalBytes)}）`;
+            selectionCard.style.display = selectedFiles.length > 0 ? 'block' : 'none';
+            uploadArea.classList.toggle('has-file', selectedFiles.length > 0);
+            uploadBtn.disabled = selectedFiles.length === 0 || uploading;
+            clearSelectionBtn.disabled = uploading;
+        }
+
+        const STATUS_BADGES = {
+            pending: ['text-bg-secondary', '等待'],
+            uploading: ['text-bg-primary', '上传中'],
+            success: ['text-bg-success', '✅ 成功'],
+            error: ['text-bg-danger', '❌ 失败']
+        };
+
+        /** 单项 DOM 全部用 createElement/textContent 构造（文件名不可信，禁止拼 innerHTML）。 */
+        function createItem(item, index) {
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex align-items-center flex-wrap';
+            li.dataset.index = String(index);
+
+            const badge = document.createElement('span');
+            badge.className = 'badge ' + STATUS_BADGES[item.status][0] + ' me-2 status-badge';
+            badge.textContent = STATUS_BADGES[item.status][1];
+
+            const name = document.createElement('span');
+            name.className = 'flex-grow-1 text-truncate file-item-name';
+            name.textContent = item.file.name;
+
+            const size = document.createElement('small');
+            size.className = 'text-muted ms-2 file-item-size';
+            size.textContent = formatFileSize(item.file.size);
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-sm btn-outline-danger ms-2 remove-file-btn';
+            remove.setAttribute('aria-label', '移除');
+            remove.textContent = '✕';
+            remove.disabled = uploading;
+            remove.addEventListener('click', () => removeFile(index));
+
+            const reason = document.createElement('small');
+            reason.className = 'text-danger w-100 error-reason';
+
+            li.append(badge, name, size, remove, reason);
+            return li;
+        }
+
+        function renderItem(item) {
+            const li = selectedFileList.querySelector('li[data-index="' + selectedFiles.indexOf(item) + '"]');
+            if (!li) return;
+            const badge = li.querySelector('.status-badge');
+            badge.className = 'badge ' + STATUS_BADGES[item.status][0] + ' me-2 status-badge';
+            badge.textContent = STATUS_BADGES[item.status][1];
+            li.querySelector('.error-reason').textContent = item.status === 'error' ? (item.reason || '') : '';
+        }
+
+        function removeFile(index) {
+            if (uploading) return;
+            selectedFiles.splice(index, 1);
+            renderSelection();   // 删除后索引变化，按 dataset 重新编号
+        }
+
+        function clearSelection() {
+            if (uploading) return;
+            selectedFiles = [];
+            fileInput.value = '';   // 清空 input.value，允许重新选择同一批文件
+            resultCard.style.display = 'none';
+            progressBar.style.display = 'none';
+            renderSelection();
         }
 
         function formatFileSize(bytes) {
@@ -216,85 +291,199 @@
             return size + ' ' + units[i];
         }
 
-        function uploadFile() {
-            if (!selectedFile) return;
+        async function uploadAll() {
+            if (uploading || selectedFiles.length === 0) return;
 
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-            formData.append('private', document.getElementById('privateSwitch').checked);
+            const isPrivate = document.getElementById('privateSwitch').checked;   // 快照：整批统一
+            const totalBytes = selectedFiles.reduce((sum, item) => sum + item.file.size, 0);
+            let doneBytes = 0;
+            let successCount = 0;
+            let failCount = 0;
 
-            const xhr = new XMLHttpRequest();
-
-            xhr.upload.onprogress = (e) => {
-                if (e.lengthComputable) {
-                    const percent = Math.round((e.loaded / e.total) * 100);
-                    progressBar.style.display = 'block';
-                    progressBarInner.style.width = percent + '%';
-                    progressBarInner.textContent = percent + '%';
-                }
-            };
-
-            xhr.onload = function() {
-                progressBarInner.classList.remove('progress-bar-animated');
-                if (xhr.status === 200) {
-                    const response = JSON.parse(xhr.responseText);
-                    showResult(true, response);
-                } else {
-                    showResult(false);
-                }
-            };
-
-            xhr.onerror = function() {
-                showResult(false);
-            };
-
+            uploading = true;
             uploadBtn.disabled = true;
-            uploadBtn.textContent = '⏳ 上传中...';
+            document.getElementById('privateSwitch').disabled = true;
+            fileInput.disabled = true;          // 上传中禁止再次激活（不涉及任何编程式激活）
+            clearSelectionBtn.disabled = true;
+            resultCard.style.display = 'none';
+            progressBar.style.display = 'block';
             progressBarInner.classList.add('progress-bar-animated');
+            setProgress(0);
 
-            xhr.open('POST', '/api/files/upload', true);
-            xhr.send(formData);
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const item = selectedFiles[i];
+                item.status = 'uploading';
+                renderItem(item);
+                uploadBtn.textContent = `⏳ 上传中 (${i + 1}/${selectedFiles.length})`;
+                try {
+                    // 串行：一次只有一个进行中的请求，弱网/低端手机上内存与并发压力最小
+                    const body = await uploadOne(item.file, isPrivate, (loaded) => {
+                        const percent = totalBytes === 0
+                            ? 100
+                            : Math.round(((doneBytes + loaded) / totalBytes) * 100);
+                        setProgress(percent);
+                    });
+                    doneBytes += item.file.size;
+                    if (body && body.shareCode) {
+                        item.shareCode = body.shareCode;
+                        item.shareUrl = window.location.origin + '/share/' + body.shareCode;
+                    }
+                    item.status = 'success';
+                    successCount++;
+                } catch (err) {
+                    doneBytes += item.file.size;   // 失败的文件也计入总量，进度条才能走到 100%
+                    item.status = 'error';
+                    item.reason = err.message;
+                    failCount++;
+                }
+                renderItem(item);
+                setProgress(totalBytes === 0 ? 100 : Math.round((doneBytes / totalBytes) * 100));
+            }
+
+            uploading = false;
+            fileInput.disabled = false;
+            document.getElementById('privateSwitch').disabled = false;
+            progressBarInner.classList.remove('progress-bar-animated');
+            renderSelection();       // 重新启用「清空」/「移除」，并按剩余选择更新按钮
+            showBatchResult(successCount, failCount, isPrivate);   // 内部隐藏 uploadBtn
         }
 
-        function showResult(success, data) {
+        function setProgress(percent) {
+            progressBarInner.style.width = percent + '%';
+            progressBarInner.textContent = percent + '%';
+        }
+
+        /** 上传单个文件：成功 resolve 响应体，失败 reject 带可读原因的 Error（§3.3）。 */
+        function uploadOne(file, isPrivate, onProgress) {
+            return new Promise((resolve, reject) => {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('private', isPrivate);
+
+                const xhr = new XMLHttpRequest();
+
+                xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
+
+                xhr.onload = () => {
+                    if (xhr.status === 200) {   // 现有 /api/files/upload 成功返回 200
+                        try { resolve(JSON.parse(xhr.responseText)); }
+                        catch (e) { reject(new Error('服务端返回无法解析')); }
+                        return;
+                    }
+                    let message = xhr.status === 413 ? '文件超过 500MB 上限' : `服务端错误 (${xhr.status})`;
+                    try {
+                        const body = JSON.parse(xhr.responseText);
+                        if (body && body.message) message = body.message;   // 见 §2.5
+                    } catch (e) { /* 非 JSON 错误响应：使用默认文案 */ }
+                    reject(new Error(message));
+                };
+
+                xhr.onerror = () => reject(new Error('连接中断'));
+                xhr.onabort = () => reject(new Error('上传已取消'));
+
+                xhr.open('POST', '/api/files/upload', true);
+                xhr.send(formData);
+            });
+        }
+
+        function showBatchResult(successCount, failCount, isPrivate) {
             resultCard.style.display = 'block';
             uploadBtn.style.display = 'none';
-            progressBarInner.classList.remove('progress-bar-animated');
+            const ok = failCount === 0;
+            document.getElementById('resultIcon').textContent = ok ? '✅' : (successCount > 0 ? '⚠️' : '❌');
+            document.getElementById('resultTitle').textContent = ok
+                ? `${successCount} 个文件上传成功`
+                : (successCount > 0 ? `${successCount} 个成功，${failCount} 个失败` : '上传失败');
+            renderFailures();               // 失败项：文件名 + 原因汇总
+            renderShareLinks(isPrivate);    // 仅私密：逐条链接 + 复制全部
+        }
 
-            if (success) {
-                document.getElementById('resultIcon').textContent = '✅';
-                document.getElementById('resultTitle').textContent = '上传成功！';
+        function renderFailures() {
+            failureList.textContent = '';
+            const failed = selectedFiles.filter(i => i.status === 'error');
+            if (failed.length === 0) return;
 
-                if (data.shareCode) {
-                    const shareUrl = window.location.origin + '/share/' + data.shareCode;
-                    shareLinkInput.value = shareUrl;
-                    shareLinkArea.style.display = 'block';
-                } else {
-                    shareLinkArea.style.display = 'none';
-                }
-            } else {
-                document.getElementById('resultIcon').textContent = '❌';
-                document.getElementById('resultTitle').textContent = '上传失败，请重试';
-                shareLinkArea.style.display = 'none';
+            const title = document.createElement('p');
+            title.className = 'text-danger mb-1';
+            title.textContent = `失败 ${failed.length} 个：`;
+            failureList.appendChild(title);
+
+            const ul = document.createElement('ul');
+            ul.className = 'list-unstyled text-start small mb-0';
+            failed.forEach(item => {
+                const li = document.createElement('li');
+                // textContent：文件名不可信，禁止 innerHTML
+                li.textContent = `❌ ${item.file.name}：${item.reason || '上传失败'}`;
+                ul.appendChild(li);
+            });
+            failureList.appendChild(ul);
+        }
+
+        function renderShareLinks(isPrivate) {
+            shareLinkList.textContent = '';
+            const shared = selectedFiles.filter(i => i.shareUrl);
+            if (!isPrivate || shared.length === 0) {
+                shareLinksArea.style.display = 'none';
+                return;
             }
+            shareLinksArea.style.display = 'block';
+            shared.forEach(item => {
+                const wrap = document.createElement('div');
+                wrap.className = 'mb-2';
+
+                const label = document.createElement('div');
+                label.className = 'text-muted small text-truncate';
+                label.textContent = item.file.name;
+
+                const group = document.createElement('div');
+                group.className = 'input-group';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'form-control';
+                input.readOnly = true;
+                input.value = item.shareUrl;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline-primary';
+                btn.textContent = '复制';
+                btn.addEventListener('click', () => copyLink(input));
+
+                group.append(input, btn);
+                wrap.append(label, group);
+                shareLinkList.appendChild(wrap);
+            });
         }
 
         function resetUpload() {
-            clearFile();
-            uploadBtn.disabled = true;
+            selectedFiles = [];
+            renderSelection();
+            fileInput.value = '';      // 允许重新选择同一批文件
             uploadBtn.style.display = 'block';
             uploadBtn.textContent = '📤 开始上传';
+            uploadBtn.disabled = true;
             progressBar.style.display = 'none';
-            progressBarInner.style.width = '0%';
-            progressBarInner.textContent = '0%';
+            setProgress(0);
             resultCard.style.display = 'none';
             document.getElementById('privateSwitch').checked = false;
         }
 
-        function copyShareLink() {
-            shareLinkInput.select();
+        // 沿用既有复制方式：局域网 HTTP（非安全上下文）下 navigator.clipboard 不可用
+        function copyLink(input) {
+            input.select();
             document.execCommand('copy');
             alert('链接已复制到剪贴板！');
+        }
+
+        function copyAllLinks() {
+            const links = selectedFiles.filter(i => i.shareUrl).map(i => i.shareUrl).join('\n');
+            if (!links) return;
+            const helper = document.createElement('textarea');   // textarea 才能容纳多行链接
+            helper.value = links;
+            document.body.appendChild(helper);
+            copyLink(helper);
+            document.body.removeChild(helper);
         }
     </script>
 </body>
