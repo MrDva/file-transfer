@@ -50,14 +50,20 @@
 .upload-area { position: relative; }            /* 追加：为覆盖层提供定位上下文 */
 .upload-input {                                  /* 新增：把 input 变成整块区域的命中目标 */
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    inset: -2px;                                 /* = 负的边框宽度；覆盖层相对 padding box 定位，
+                                                    必须外扩 2px 才与边框盒（含虚线边框环）一致 */
     opacity: 0;
     cursor: pointer;
 }
 .upload-cta { pointer-events: none; }            /* 视觉保留，点击穿透到覆盖层 */
 ```
+
+> **verify 阶段修订（2026-10-10）**：初版实现使用 `inset: 0` 且同时写了 `width/height: 100%`，
+> 实测命中范围仅为 padding box，`#uploadArea` 的 2px 虚线边框环不再打开选择器（改动前容器
+> `click` 监听覆盖整个边框盒）。已改为 `inset: -2px` 并移除冲突的 `width/height: 100%`
+> （两者同时存在时 `right/bottom` 偏移被忽略，会导致右侧与下侧边框环仍覆盖不到）。
+> 该修订由 `UploadPageTemplateTest.stylesShouldSupportNativeActivation` 锁定：断言值由
+> `.upload-area` 的 `border` 宽度推导，避免边框宽度变化后再次漂移。
 
 ```js
 // 删除：uploadArea.addEventListener('click', () => fileInput.click());

@@ -81,12 +81,19 @@ class UploadPageTemplateTest {
     @Test
     @DisplayName("样式应支持原生激活（relative + 覆盖层 + 按钮点击穿透）")
     void stylesShouldSupportNativeActivation() {
-        assertTrue(cssRule("\\.upload-area").contains("position:relative"),
+        String areaCss = cssRule("\\.upload-area");
+        assertTrue(areaCss.contains("position:relative"),
                 ".upload-area 需要 position: relative 作为覆盖层定位上下文");
+        Matcher borderMatcher = Pattern.compile("border:(\\d+)px").matcher(areaCss);
+        assertTrue(borderMatcher.find(), ".upload-area 应声明明确的边框宽度");
 
         String inputCss = cssRule("\\.upload-input");
         assertTrue(inputCss.contains("position:absolute"), ".upload-input 应绝对定位覆盖上传区域");
-        assertTrue(inputCss.contains("inset:0"), ".upload-input 应铺满上传区域（inset: 0）");
+        // 覆盖层相对 .upload-area 的 padding box 定位，必须外扩与边框同样的宽度，
+        // 才能与修改前「容器 click 监听」的命中范围一致（整个边框盒，含虚线边框环）。
+        String borderWidth = borderMatcher.group(1);
+        assertTrue(inputCss.contains("inset:-" + borderWidth + "px"),
+                ".upload-input 应外扩 " + borderWidth + "px 以覆盖 .upload-area 的边框环（inset: -" + borderWidth + "px）");
         assertTrue(inputCss.contains("opacity:0"), ".upload-input 应透明以形成隐形点击目标");
 
         assertTrue(cssRule("\\.upload-cta").contains("pointer-events:none"),

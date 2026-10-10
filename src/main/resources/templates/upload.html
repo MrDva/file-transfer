@@ -24,14 +24,15 @@
             border-color: #198754;
             background-color: #f0fff4;
         }
-        /* 隐形文件输入：铺满整个上传区域，由浏览器原生处理点击激活。
+        /* 隐形文件输入：铺满整个上传区域（含 2px 虚线边框环），由浏览器原生处理点击激活。
+           inset 相对 padding box 定位，故取负的边框宽度 -2px，使命中范围与
+           .upload-area 的边框盒一致（不要同时写 width/height: 100%，否则与 inset 冲突，
+           右/下边框环会覆盖不到）。
            不要用脚本对 fileInput 触发 click()：iOS 的 WebKit 会在一次点击
            触发两次激活时丢弃用户已经选择的文件（详见 UploadPageTemplateTest）。 */
         .upload-input {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            inset: -2px;
             opacity: 0;
             cursor: pointer;
             z-index: 1;

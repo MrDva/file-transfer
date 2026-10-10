@@ -24,3 +24,11 @@
 - [x] 4.1 iPhone Chrome：选择照片（相机/相册）→ 出现文件信息 → 上传成功
 - [x] 4.2 iPad Chrome：选择非图片文件 → 出现文件信息 → 上传成功
 - [x] 4.3 桌面 Chrome 与 Android Chrome 回归无异常（行为不变）
+
+## 5. verify 阶段发现的偏差修复（覆盖层命中范围 ≠ 边框盒）
+
+- [x] 5.1 新增 RED 断言：`.upload-input` 的 inset 必须等于 `.upload-area` 边框宽度的负值（`UploadPageTemplateTest.stylesShouldSupportNativeActivation`，修复前 1/4 失败）
+- [x] 5.2 修复 `.upload-input`：`inset: 0` → `inset: -2px`，并移除与 `inset` 冲突的 `width/height: 100%`（同时书写会忽略 right/bottom 偏移）
+- [x] 5.3 探针复测：覆盖层矩形与 `#uploadArea` 边框盒完全一致（`coversArea=true`），且 Tab 可聚焦 + Enter 打开原生选择器
+- [x] 5.4 端到端复测：4 种配置下编程式 `click()`=0、原生选择器事件=1、上传/拖拽/私密分享均 200；`mvn test` 91/91 全绿；探针残留文件 0
+- [x] 5.5 更新 `design.md` D1 片段并记录该偏差的成因与锁定方式（供归档时设计文档漂移评估）
