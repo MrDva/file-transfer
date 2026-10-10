@@ -2304,6 +2304,10 @@ git commit -m "docs: complete multi-file upload/download tasks checklist"
 | Task 4 / Task 6（TDD 顺序） | 计划顺序为先改模板（Task 4）再扩展模板测试（Task 6） | Comet `tdd_mode: tdd` 要求先观察失败：把 Task 6 的 6 个断言提前写入 `UploadPageTemplateTest` → 观察 RED（10 个测试 6 失败，4 个 iOS 回归通过）→ 实现 Task 4 → GREEN（10/10）。Task 6 因此只剩「运行并提交测试文件」，断言字面量与计划完全一致（未增删断言） |
 | Task 4 Step 9（静态自检第 2 条） | 计划预期该 grep 只命中 `.upload-input` 与 `multiple` | 实现后还会命中 3 处新增的**非 file-input** click 监听（`#clearSelectionBtn`、列表项移除按钮、复制链接按钮）。它们都位于 `.upload-area` 之外且不调用 `fileInput.click()`，不构成 iOS 二次激活；iOS 约束由 `UploadPageTemplateTest` 的「无 `fileInput.click()`」「`#uploadArea` 无 click 监听」断言把守 |
 | Task 5 / Task 7（TDD 顺序） | 计划顺序为先改模板（Task 5）后新建模板测试（Task 7） | 同 Task 4/6：先写 `IndexPageTemplateTest` → 观察 RED（6 个测试 5 失败，`singleFileDownloadLinkShouldRemain` 作为既有结构基线通过）→ 实现 Task 5 → GREEN（6/6）。Task 7 只剩「运行并提交测试文件」，断言字面量与计划一致（未增删断言） |
+| Task 9 Step 5（413 用例） | 计划用 `a1.bin`（5 字节）对 1KB 上限实例触发 413 | `a1.bin` 小于 1KB 上限，实测返回 200（上传成功）；改用 2KB 文件（`big-2k.bin`）后得到 413 ✓ |
+| Task 9 Step 5（413 响应体） | 计划期望 413 的 JSON body 含「文件超过服务端允许的最大大小（500MB）」 | 容器在 **multipart 解析阶段**抛 `MaxUploadSizeExceededException`，此时尚未匹配 handler，控制器内 `@ExceptionHandler` 不生效（`DefaultHandlerExceptionResolver` 返回 413 + `Content-Length: 0` + `Connection: close`）。用户可见结果仍满足设计 B16 的「该项 ❌ 且含 500MB」与 §2.5 的「其余继续」——前端兜底文案「文件超过 500MB 上限」；CDP 实测：`big-2k.bin` ❌（原因含 500MB）/ `tiny.bin` ✅。要让服务端 JSON 文案也生效需改用全局 `@ControllerAdvice`（§2.5 明确不采用），已记入「已知限制」 |
+| Task 10（仿真方式） | 计划要求在 Chrome DevTools 手工切设备、手动点选并截图 | 环境无 playwright/selenium，改用 headless Chrome 的 CDP 脚本化复刻（`Emulation.setDeviceMetricsOverride` + `Page.setInterceptFileChooserDialog` + `DOM.setFileInputFiles` + `Browser.setDownloadBehavior` + `Page.captureScreenshot`），脚本 `/tmp/ft-e2e/cdp-check.cjs`，24/24 PASS；额外把「一次点击只激活一次文件选择器」（iOS 二次激活的代理指标）与「批量下载落盘单个 ZIP」做成可重复断言。截图见 `/tmp/ft-e2e/mobile/` |
+| Task 10（发现并修复的缺陷） | Task 5 的 `refreshSelection()` 按「所有勾选的复选框」计数（计划/设计逐字如此） | 两套布局同步（`syncCounterpart`）后同一文件有 2 个勾选，勾选 2 个文件会显示「已选 4 个文件」。改为 `selectedValues()` 按 id 去重后计数并判定按钮可用性（提交守卫同步改用去重集合）。TDD：先加 `IndexPageTemplateTest#selectionCountShouldCountDistinctFiles`（RED：7 个测试 1 失败）→ 修复 → GREEN（7/7），并重跑 CDP 仿真 24/24 PASS |
 
 ## 已知限制与未覆盖项
 
@@ -2314,6 +2318,28 @@ git commit -m "docs: complete multi-file upload/download tasks checklist"
 5. **两套布局的复选框是 DOM 复制**：新增/调整文件列表结构时要同时改「移动卡片复选框」「桌面表格复选框」「脚本的 `.batch-select` 选择器」三处；`IndexPageTemplateTest` 用「正好两处复选框」的数量断言 + 结构断言把这一约束固定下来。
 6. **剪贴板**：沿用既有 `document.execCommand('copy')`（局域网 HTTP 非安全上下文下 `navigator.clipboard` 不可用）；若未来 Chrome 移除该 API，需要为 HTTPS 场景补 `navigator.clipboard` 分支。
 7. **请求头上限**：`server.max-http-request-header-size: 64KB` 只解决请求头/请求行上限；200 个 UUID 的查询串约 8KB，已实测通过（Task 9 Step 4）。若将来把 `max-files` 调大，需要重新评估该值。
+8. **413 响应体为空**：容器级 multipart 超限（单文件 > `max-file-size`）在解析阶段被 Tomcat 拒绝，控制器内 `@ExceptionHandler` 无法介入，响应为 `413` + `Content-Length: 0`（`Connection: close`）。前端用兜底文案「文件超过 500MB 上限」展示失败原因，满足设计 B16；若将来要求服务端 JSON 文案也到达客户端，需要新增（全局或按包的）`@ControllerAdvice`——设计 §2.5 有意把处理器限制在 `FileController` 内以缩小影响面，故本 change 不采用。
+9. **批量下载超出上限时不做前端拦截**：工具条只展示「一次最多 N 个」提示，勾选超过 200 个仍会提交，由服务端返回 400 错误页（HTML 路径）。这是设计 §4 的刻意取舍（服务端为上限唯一事实源）。
+
+## Task 9 / Task 10 自动化证据（本机实测）
+
+执行环境：Ubuntu + OpenJDK 21.0.12 + Chrome 154（headless + CDP）+ Maven 3.8.7；主实例 `mvn -DskipTests spring-boot:run`（8080），413 用例使用第二个实例（8081，1KB 上限 + 独立 H2/上传目录）。
+
+| 验证项 | 命令 / 脚本 | 结果 |
+|---|---|---|
+| 页面渲染与 `maxFiles` 文案 | `curl --noproxy '*' http://localhost:8080/` | `home=200 upload=200`；渲染「（一次最多 200 个）」，`#batchDownloadForm` 1 处 |
+| 小批量下载（顺序/内容/去重） | `curl -D headers-small.txt -o small.zip '…?ids=ID1&ids=ID2&ids=ID3'` | 200；`file-transfer-20261010205129.zip`（14 位时间戳）；条目 `['a1.bin','b2.bin','c3.bin']` 与请求顺序一致；重复 id → `['a1.bin']` |
+| 重名不覆盖 | `…?ids=ID4&ids=ID5`（同一文件名上传两次） | 条目 `['dup.bin','dup(1).bin']`，内容分别为 `dup-one` / `dup-two` |
+| **200 文件硬指标** | 5 个已有 + 195 个 bulk 文件 → 查询串 **8199 字节** | HTTP/1.1 200；200 条目；`ZipFile.testzip() is None`；无路径穿越条目名；归档名 ASCII 14 位时间戳 |
+| 错误双路径 | 空 ids / 201 ids / 未知 id / 私密 id / 已删除 id | 400 HTML（`text/html;charset=UTF-8`，含「未选择任何文件」「一次最多下载 200 个文件」）；400 JSON `{"message":"No file selected","error":"Bad Request"}`；404 JSON `{"message":"File not found","error":"Not Found"}`；已删除 → HTML「所选文件不存在或已被删除」 |
+| 上传页静态检查 | `curl …/upload` | `id="fileInput" … multiple` = 1；`function uploadAll(` = 1 |
+| 413 与失败隔离 | 8081（1KB 上限）上传 2KB 与 5 字节文件 | 413（响应体为空，见「已知限制 8」）；浏览器仿真下该文件 ❌（原因含 500MB）、另一个 ✅（1 成功 1 失败） |
+| 单文件下载回归 | `curl -o single.bin …/api/files/$ID2` 后 `cmp b2.bin` | 内容一致；`Content-Disposition: attachment; filename*=UTF-8''b2.bin` |
+| 全量回归 | `mvn test` | `Tests run: 129, Failures: 0, Errors: 0, Skipped: 0` → BUILD SUCCESS |
+| 移动端仿真（iPhone 12 Pro 390×844 / Pixel 7 412×915） | `/tmp/ft-e2e/cdp-check.cjs`（headless Chrome + CDP） | 24/24 PASS：无横向滚动；一次点击只激活一次文件选择器；已选 3 项（含中文名）与合计大小；移除不再激活；清空复位；串行上传 3/3 成功 + 进度 100%；「继续上传」复位；首页计数按去重文件数、全选只作用于可见布局并跨布局同步、批量下载落盘单个 ASCII 归档名 ZIP（8 条目、含中文条目名）；勾选后文件被删除 → 可读错误页 |
+| 截图 | `Page.captureScreenshot` | `/tmp/ft-e2e/mobile/{iphone,android}-upload-{selection,results}.png`、`iphone-home-cards.png`、`android-home-selectall.png` |
+
+> 以上证据全部由本机自动化产生。真机（Windows / Linux / Android / iPhone / iPad 的 Chrome）确认仍由用户按 Task 11 执行，**不得用仿真结论替代**。
 
 ## 收尾
 
