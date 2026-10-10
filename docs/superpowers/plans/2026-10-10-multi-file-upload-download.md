@@ -44,7 +44,7 @@ base-ref: fab2efbae1e366220f67dfb0b18f5fb0fed071a7
 - Create: `src/test/java/com/filetransfer/service/ZipArchiveServiceTest.java`
 - Create: `src/test/java/com/filetransfer/service/FileServiceTest.java`
 
-- [ ] **Step 1: 新增 `ZipArchiveService`**
+- [x] **Step 1: 新增 `ZipArchiveService`**
 
 `src/main/java/com/filetransfer/service/ZipArchiveService.java`：
 
@@ -121,7 +121,7 @@ public class ZipArchiveService {
 }
 ```
 
-- [ ] **Step 2: 加入条目名规则（zip-slip 防护 + 重名不覆盖）**
+- [x] **Step 2: 加入条目名规则（zip-slip 防护 + 重名不覆盖）**
 
 在 `ZipArchiveService` 的 `writeArchive` 之后（类内，末尾 `}` 之前）追加：
 
@@ -164,7 +164,7 @@ public class ZipArchiveService {
     }
 ```
 
-- [ ] **Step 3: `FileService` 抽出 `resolveStoredPath` 并新增 `resolveDownloadableFiles`**
+- [x] **Step 3: `FileService` 抽出 `resolveStoredPath` 并新增 `resolveDownloadableFiles`**
 
 `src/main/java/com/filetransfer/service/FileService.java`：在 `getAbsolutePath` 之前插入新方法：
 
@@ -205,7 +205,7 @@ public class ZipArchiveService {
 
 新增 import：`java.util.ArrayList`、`java.util.Map`、`java.util.stream.Collectors`（`Files`、`Path`、`List`、`Optional` 已存在）。
 
-- [ ] **Step 4: 写 `ZipArchiveServiceTest`（完整新增文件）**
+- [x] **Step 4: 写 `ZipArchiveServiceTest`（完整新增文件）**
 
 `src/test/java/com/filetransfer/service/ZipArchiveServiceTest.java`：
 
@@ -387,7 +387,7 @@ class ZipArchiveServiceTest {
 > `sanitizeEntryName` / `uniqueEntryName` 为包级私有静态方法，测试与本类同包（`com.filetransfer.service`），可直接调用。
 
 
-- [ ] **Step 5: 写 `FileServiceTest`（完整新增文件）**
+- [x] **Step 5: 写 `FileServiceTest`（完整新增文件）**
 
 `src/test/java/com/filetransfer/service/FileServiceTest.java`：
 
@@ -506,7 +506,7 @@ class FileServiceTest {
 }
 ```
 
-- [ ] **Step 6: 运行本 Task 的测试**
+- [x] **Step 6: 运行本 Task 的测试**
 
 ```bash
 mvn -Dtest=ZipArchiveServiceTest,FileServiceTest test
@@ -514,7 +514,7 @@ mvn -Dtest=ZipArchiveServiceTest,FileServiceTest test
 
 期望：两个测试类全部通过（严格存根下未使用的 import 也一并清理）。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git status --short
@@ -531,7 +531,7 @@ git commit -m "feat(zip): add ZipArchiveService and FileService batch resolvers"
 - Modify: `src/main/java/com/filetransfer/controller/FileController.java`
 - Create: `src/test/java/com/filetransfer/controller/FileControllerTest.java`
 
-- [ ] **Step 1: 注入依赖并新增 `GET /api/files/download-zip`**
+- [x] **Step 1: 注入依赖并新增 `GET /api/files/download-zip`**
 
 `FileController` 的 import 需要新增（`HttpHeaders`、`MediaType`、`ResponseEntity`、`Map`、`URLEncoder`、`StandardCharsets`、`List` 既有）：
 
@@ -609,7 +609,7 @@ import java.util.Optional;
     }
 ```
 
-- [ ] **Step 2: 错误双路径 helper（浏览器 ↔ 脚本各取所需）**
+- [x] **Step 2: 错误双路径 helper（浏览器 ↔ 脚本各取所需）**
 
 在 `downloadZip` 之后追加：
 
@@ -639,7 +639,7 @@ import java.util.Optional;
 
 > JSON 分支的 `message` 是英文（API 语义，供测试与脚本）；**中文文案只出现在 HTML 分支**，即用户真正会看到的导航路径。上传 413 的中文文案见 Step 3。
 
-- [ ] **Step 3: 上传超限（413）统一处理**
+- [x] **Step 3: 上传超限（413）统一处理**
 
 同一个 `FileController` 内追加（`MaxUploadSizeExceededException` 已在 Step 1 导入）：
 
@@ -659,7 +659,7 @@ import java.util.Optional;
 
 放在控制器内（而非全局 `@RestControllerAdvice`）可把影响面限制在 `/api/files/*`，不影响蓝牙 / USB / 聊天模块。
 
-- [ ] **Step 4: 写 `FileControllerTest`（完整新增文件）**
+- [x] **Step 4: 写 `FileControllerTest`（完整新增文件）**
 
 `src/test/java/com/filetransfer/controller/FileControllerTest.java`：
 
@@ -945,7 +945,7 @@ class FileControllerTest {
 }
 ```
 
-- [ ] **Step 5: 运行本 Task 的测试**
+- [x] **Step 5: 运行本 Task 的测试**
 
 ```bash
 mvn -Dtest=FileControllerTest test
@@ -969,7 +969,7 @@ mvn -Dtest=FileControllerTest test
 
 > `StreamingResponseBody` 是异步返回，必须先 `andExpect(request().asyncStarted())` 再 `asyncDispatch(result)`，否则断言到的是尚未写 body 的空响应。`asyncDispatch` 复用同一个 `MockHttpServletResponse`，因此之后仍可取 `getContentAsByteArray()`。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git status --short
@@ -984,7 +984,7 @@ git commit -m "feat(zip): add streaming batch download endpoint with dual-path e
 - Modify: `src/main/resources/application.yml`
 - Modify: `src/main/java/com/filetransfer/controller/HomeController.java`
 
-- [ ] **Step 1: `application.yml` 增加批量下载上限与请求头上限**
+- [x] **Step 1: `application.yml` 增加批量下载上限与请求头上限**
 
 `server` 段（现有第 1–2 行）：
 
@@ -1009,7 +1009,7 @@ file:
 
 > 只增加这两个键，其余（`spring.servlet.multipart`、bluetooth、usb）保持原样。
 
-- [ ] **Step 2: `HomeController` 注入并暴露 `maxFiles`**
+- [x] **Step 2: `HomeController` 注入并暴露 `maxFiles`**
 
 ```java
 import org.springframework.beans.factory.annotation.Value;
@@ -1037,7 +1037,7 @@ import org.springframework.beans.factory.annotation.Value;
 
 > 默认值 `200` 与 `application.yml` 一致，保证 `@WebMvcTest` 之外的独立实例化（`new HomeController(fileService)`）不会被漏掉——本类当前没有测试，构造器签名变化需在 Step 3 的编译中确认无其他调用点。
 
-- [ ] **Step 3: 编译并提交**
+- [x] **Step 3: 编译并提交**
 
 ```bash
 mvn -q -DskipTests compile
@@ -1051,7 +1051,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 **Files:**
 - Modify: `src/main/resources/templates/upload.html`
 
-- [ ] **Step 1: 上传区域允许原生多选**
+- [x] **Step 1: 上传区域允许原生多选**
 
 把 `.upload-area` 内的三行（现有第 87–89 行）：
 
@@ -1071,7 +1071,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 
 > 唯一的结构改动是 `multiple`：`.upload-input` 覆盖层、`.upload-cta { pointer-events: none }`、无 `fileInput.click()`、无 `<label for>` 这四条 iOS 约束**一个都不动**（tasks.md 2.1、§3.5）。
 
-- [ ] **Step 2: 用「已选文件列表」替换单文件信息卡**
+- [x] **Step 2: 用「已选文件列表」替换单文件信息卡**
 
 把现有的 `#fileInfo` 整块（现有第 93–105 行）：
 
@@ -1116,7 +1116,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
         }
 ```
 
-- [ ] **Step 3: 重写脚本头部：批量状态 + 事件**
+- [x] **Step 3: 重写脚本头部：批量状态 + 事件**
 
 把现有脚本从 `const uploadArea` 到 `fileInput.addEventListener('change', ...)` 结束（现有第 151–190 行）整段替换为：
 
@@ -1172,7 +1172,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 
 > 被删除的旧标识符：`fileName`、`fileSize`、`shareLinkArea`、`shareLinkInput`、`selectedFile`（`#fileName`/`#fileSize` 随 `#fileInfo` 一起删除）。`formData.append('private', ...)` 仍读 `#privateSwitch`，`#privateSwitch` 元素不动。
 
-- [ ] **Step 4: 用批量渲染函数替换 `selectFile()` / `clearFile()`**
+- [x] **Step 4: 用批量渲染函数替换 `selectFile()` / `clearFile()`**
 
 把现有 `function selectFile(file) { ... }` 与 `function clearFile() { ... }` 两个函数（现有第 192–209 行）整段替换为：
 
@@ -1261,7 +1261,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
         }
 ```
 
-- [ ] **Step 5: 把 `uploadFile()` 换成 `uploadAll()` + `uploadOne()`（顺序队列 + 失败隔离）**
+- [x] **Step 5: 把 `uploadFile()` 换成 `uploadAll()` + `uploadOne()`（顺序队列 + 失败隔离）**
 
 先改上传按钮的事件（现有第 116 行）——旧函数名在下面的替换中会被整段删除，不改这里按钮会 `ReferenceError`：
 
@@ -1372,7 +1372,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 
 > **措辞一致性说明**：`tasks.md` B16 写的是显示「文件超过 500MB 上限」，而设计 §2.5 的 413 JSON `message` 是「文件超过服务端允许的最大大小（500MB）」。§3.3 的实现要求「有 body.message 时覆盖」，所以实际显示的是服务端 JSON 文案，兜底文案只在响应体不可解析时出现；验证（Task 9 / Task 11）以「该项显示 ❌ 且含 500MB」为准，两种文案都算通过。
 
-- [ ] **Step 6: 用结果区函数替换 `showResult()`**
+- [x] **Step 6: 用结果区函数替换 `showResult()`**
 
 把现有 `function showResult(success, data) { ... }`（现有第 264–289 行）整段替换为：
 
@@ -1450,7 +1450,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 
 > **标题文案一致性说明**：设计 §3.4 的表格要求全失败时为「上传失败」，而 §3.4 的代码片段在 `successCount === 0` 时会退化成「0 个成功，K 个失败」。此处按表格实现（信息更明确），`successCount > 0` 的部分失败仍用「M 个成功，K 个失败」。
 
-- [ ] **Step 7: 重写 `resetUpload()`、把 `copyShareLink()` 拆成 `copyLink(input)` + `copyAllLinks()`**
+- [x] **Step 7: 重写 `resetUpload()`、把 `copyShareLink()` 拆成 `copyLink(input)` + `copyAllLinks()`**
 
 把现有 `function resetUpload() { ... }` 与 `function copyShareLink() { ... }`（现有第 291–300 行）整段替换为：
 
@@ -1488,7 +1488,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
 
 > 旧函数 `clearFile()`、`selectFile()`、`showResult()`、`copyShareLink()` 到此全部消失，脚本里不应再出现这些名字（Task 6 的测试类会做静态断言）。「继续上传」按钮的 `onclick="resetUpload()"` 保持不变。
 
-- [ ] **Step 8: 结果区改成分条链接 + 失败汇总**
+- [x] **Step 8: 结果区改成分条链接 + 失败汇总**
 
 把现有结果卡的 `#shareLinkArea` 块（现有第 131–137 行）：
 
@@ -1524,7 +1524,7 @@ git commit -m "feat(config): add batch download limit and raise request header s
             .remove-file-btn { padding: 0.1rem 0.4rem; font-size: 0.75rem; }
 ```
 
-- [ ] **Step 9: 静态自检并提交**
+- [x] **Step 9: 静态自检并提交**
 
 ```bash
 # 1) 旧标识符必须全部消失（期望：无输出）
@@ -1549,7 +1549,7 @@ git commit -m "feat(upload): support multi-file selection with per-file status"
 **Files:**
 - Modify: `src/main/resources/templates/index.html`
 
-- [ ] **Step 1: 在文件列表块顶部插入批量下载工具条（唯一 `<form>`，只包住控件）**
+- [x] **Step 1: 在文件列表块顶部插入批量下载工具条（唯一 `<form>`，只包住控件）**
 
 在 `<div th:unless="${#lists.isEmpty(files)}">` 之后、`<!-- 手机端：卡片式文件列表 -->` 之前（现有第 83–84 行之间）插入：
 
@@ -1570,7 +1570,7 @@ git commit -m "feat(upload): support multi-file selection with per-file status"
 
 > `#selectAllCheckbox` **故意不写 `name`**（否则会被当作 `ids` 提交）；`#batchDownloadBtn` 必须 `type="submit"` 且初始 `disabled`。
 
-- [ ] **Step 2: 手机端卡片加行内复选框（无 `id`，用 `form` 属性关联）**
+- [x] **Step 2: 手机端卡片加行内复选框（无 `id`，用 `form` 属性关联）**
 
 把现有手机端卡片里的文件名行（现有第 88 行）：
 
@@ -1591,7 +1591,7 @@ git commit -m "feat(upload): support multi-file selection with per-file status"
                                 </div>
 ```
 
-- [ ] **Step 3: 桌面端表格行加复选框**
+- [x] **Step 3: 桌面端表格行加复选框**
 
 把桌面表格第一个 `<td>` 的开头：
 
@@ -1612,7 +1612,7 @@ git commit -m "feat(upload): support multi-file selection with per-file status"
 
 > 两处行内复选框都**不带 `id`**（两套布局各渲染一次，重复 id 会破坏 `label for` 与选择器语义），单文件下载 `<a th:href="@{'/api/files/' + ${file.id}}">` 保持不动。
 
-- [ ] **Step 4: 在既有 `<script>` 末尾追加批量下载 JS**
+- [x] **Step 4: 在既有 `<script>` 末尾追加批量下载 JS**
 
 插入位置：`function escapeHtml(unsafe) {` 之前（既有脚本的最后一个函数之前）。
 
@@ -1677,7 +1677,7 @@ git commit -m "feat(upload): support multi-file selection with per-file status"
 
 > **与设计 §4.2 的一处偏离（有意修正）**：设计把 `change` 监听绑在 `batchForm` 上。由于复选框用 `form` 属性关联、DOM 上位于表单之外，该监听永远不会被触发（计数与按钮状态不更新）。这里改为文档级事件委托，其余逻辑（`visibleCheckboxes` / `syncCounterpart` / `refreshSelection` / `submit` 守卫）与设计逐字一致。
 
-- [ ] **Step 5: 静态自检并提交**
+- [x] **Step 5: 静态自检并提交**
 
 ```bash
 # 表单区间内不得出现 .preview-btn / .delete-btn（没有 type 属性的按钮会变成提交按钮）
@@ -1704,7 +1704,7 @@ git commit -m "feat(home): add multi-select batch download to home page"
 
 在既有类的末尾（最后一个 `}` 之前）追加辅助方法与 6 个测试方法；类上已存在 `private static final String TEMPLATE`、`contains(String regex)`、`cssRule(String)`，均直接复用。
 
-- [ ] **Step 1: 追加字面量辅助方法与多选相关测试**
+- [x] **Step 1: 追加字面量辅助方法与多选相关测试**
 
 ```java
     private static boolean containsLiteral(String literal) {
@@ -1789,7 +1789,7 @@ git commit -m "feat(home): add multi-select batch download to home page"
     }
 ```
 
-- [ ] **Step 2: 运行并提交（期望：4 个既有 + 6 个新增 = 10 个测试全绿）**
+- [x] **Step 2: 运行并提交（期望：4 个既有 + 6 个新增 = 10 个测试全绿）**
 
 ```bash
 mvn -Dtest=UploadPageTemplateTest test
@@ -1802,7 +1802,7 @@ git commit -m "test(upload): cover multi-select markup and script invariants"
 **Files:**
 - Create: `src/test/java/com/filetransfer/controller/IndexPageTemplateTest.java`
 
-- [ ] **Step 1: 创建测试类（类头 + 辅助方法 + 前 3 个测试）**
+- [x] **Step 1: 创建测试类（类头 + 辅助方法 + 前 3 个测试）**
 
 ```java
 package com.filetransfer.controller;
@@ -1906,7 +1906,7 @@ class IndexPageTemplateTest {
     }
 ```
 
-- [ ] **Step 2: 继续写后 3 个测试并收尾（紧接 Step 1 的最后一个 `}` 之后追加）**
+- [x] **Step 2: 继续写后 3 个测试并收尾（紧接 Step 1 的最后一个 `}` 之后追加）**
 
 ```java
     @Test
@@ -1947,7 +1947,7 @@ class IndexPageTemplateTest {
 
 > 该测试类与 `UploadPageTemplateTest` 同思路：直接读 classpath 模板文本做静态断言，不启动 Spring 上下文（毫秒级）。`th:text` 渲染出的「一次最多 200 个」文案在 Task 9 端到端验证中确认。
 
-- [ ] **Step 3: 运行并提交（期望：6 个测试全绿）**
+- [x] **Step 3: 运行并提交（期望：6 个测试全绿）**
 
 ```bash
 mvn -Dtest=IndexPageTemplateTest test
@@ -1960,7 +1960,7 @@ git commit -m "test(home): assert batch download form and checkbox structure"
 **Files:**
 - 无改动（只运行测试；若发现回归则回到对应 Task 修复）
 
-- [ ] **Step 1: 确保没有残留的 dev 实例占用端口与 H2 文件**
+- [x] **Step 1: 确保没有残留的 dev 实例占用端口与 H2 文件**
 
 ```bash
 pkill -f 'spring-boot:run' || true
@@ -1968,7 +1968,7 @@ sleep 2
 ss -ltnp 2>/dev/null | grep -E ':8080|:8081' || echo "端口空闲"
 ```
 
-- [ ] **Step 2: 运行全量测试**
+- [x] **Step 2: 运行全量测试**
 
 ```bash
 mvn test 2>&1 | tail -40
@@ -1980,7 +1980,7 @@ mvn test 2>&1 | tail -40
 - 新增测试类均被执行：`ZipArchiveServiceTest`、`FileServiceTest`、`FileControllerTest`、`IndexPageTemplateTest`，以及扩充后的 `UploadPageTemplateTest`。
 - 既有测试（`PreviewServiceTest`、`FileServiceUploadTest`、`HomeControllerTest`、其余模板测试）不回归。
 
-- [ ] **Step 3: 记录结果**
+- [x] **Step 3: 记录结果**
 
 若全绿：本 Task 无文件改动，不产生提交；把 tasks.md `4.4` 记入待勾选清单（Task 11 统一回填）。
 若有失败：按失败信息回到对应 Task 修复，修复后重跑 `mvn test`，并按该 Task 的提交信息补一次提交（不得静默跳过）。
@@ -1990,7 +1990,7 @@ mvn test 2>&1 | tail -40
 **Files:**
 - 无源码改动（只运行验证脚本；发现问题回到对应 Task 修复）
 
-- [ ] **Step 1: 启动应用并冒烟**
+- [x] **Step 1: 启动应用并冒烟**
 
 ```bash
 pkill -f 'spring-boot:run' || true; sleep 2
@@ -2004,7 +2004,7 @@ curl -s http://localhost:8080/ | grep -o '（一次最多 200 个）' | head -1
 期望：`home=200 upload=200`，且 `maxFiles` 文案渲染为「（一次最多 200 个）」（确认为 Task 3 的 `@Value` + `th:text` 已生效）。
 若启动失败先看 `/tmp/ft-app.log` 尾部；不要带着失败继续后面的步骤。
 
-- [ ] **Step 2: 逐项文件上传（把浏览器的串行循环用 curl 复刻）**
+- [x] **Step 2: 逐项文件上传（把浏览器的串行循环用 curl 复刻）**
 
 ```bash
 mkdir -p /tmp/ft-e2e && cd /tmp/ft-e2e
@@ -2033,7 +2033,7 @@ curl -s http://localhost:8080/ | grep -c 'id="selectAllCheckbox"'   # 期望：1
 
 > 真实的「相册多选 + 串行上传 + 逐项状态」由 Task 10（视口/UA 仿真）与 Task 11（实机）覆盖；这里验证的是接口契约与页面渲染。
 
-- [ ] **Step 3: 小批量下载（顺序、重名、私密隔离的基础确认）**
+- [x] **Step 3: 小批量下载（顺序、重名、私密隔离的基础确认）**
 
 ```bash
 cd /tmp/ft-e2e
@@ -2055,7 +2055,7 @@ curl -s -o dup-id.zip "http://localhost:8080/api/files/download-zip?ids=$ID1&ids
 python3 -c "import zipfile;print(zipfile.ZipFile('/tmp/ft-e2e/dup-id.zip').namelist())"   # 期望：['a1.bin']
 ```
 
-- [ ] **Step 4: 重名条目 + 满额 200 文件实测（8.2KB 查询串场景）**
+- [x] **Step 4: 重名条目 + 满额 200 文件实测（8.2KB 查询串场景）**
 
 ```bash
 cd /tmp/ft-e2e
@@ -2105,7 +2105,7 @@ PY
 
 > 这是 tasks.md 5.1 的硬指标：200 个 UUID 的查询串（≈8KB）必须能真正走通，说明 `server.max-http-request-header-size: 64KB`（Task 3）已生效；若这里返回 431/400，说明配置未生效，回到 Task 3。
 
-- [ ] **Step 5: 错误路径、413、单文件下载回归与收尾**
+- [x] **Step 5: 错误路径、413、单文件下载回归与收尾**
 
 ```bash
 cd /tmp/ft-e2e
@@ -2174,7 +2174,7 @@ pkill -f 'spring-boot:run' || true
 sleep 2
 ```
 
-- [ ] **Step 6: 记录结果**
+- [x] **Step 6: 记录结果**
 
 - 全部符合期望：tasks.md `5.1` 记入待勾选清单（Task 11 统一回填），本 Task 无文件改动即无提交。
 - 任一不符：先看 `/tmp/ft-app.log` 与 `/tmp/ft-app-413.log`，回到对应 Task 修复并重跑本 Task 的相关步骤；不得把失败记为通过。
@@ -2195,7 +2195,7 @@ curl -s -o /dev/null -w 'home=%{http_code}\n' http://localhost:8080/
 
 Chrome DevTools → `Ctrl/Cmd+Shift+M` 设备仿真，逐个设备执行下面两组检查。
 
-- [ ] **Step 1: 上传页（`/upload`）—— iPhone 12 Pro 390×844、Pixel 7 412×915**
+- [x] **Step 1: 上传页（`/upload`）—— iPhone 12 Pro 390×844、Pixel 7 412×915**
 
 每个设备都做：
 
@@ -2211,7 +2211,7 @@ Chrome DevTools → `Ctrl/Cmd+Shift+M` 设备仿真，逐个设备执行下面�
 7. 失败项验证：临时把 `application.yml` 的 `max-file-size` 调成 `1KB` 重启（或在 8081 实例上验证），选一个 >1KB 的文件 → 该项显示 ❌ 且原因包含 `500MB`（服务端文案为固定值），其余文件仍继续上传成功。
 8. 截图：`iphone-upload-selection.png`、`android-upload-results.png`。
 
-- [ ] **Step 2: 首页（`/`）—— 两套布局与跨布局同步**
+- [x] **Step 2: 首页（`/`）—— 两套布局与跨布局同步**
 
 每个设备都做：
 
@@ -2224,7 +2224,7 @@ Chrome DevTools → `Ctrl/Cmd+Shift+M` 设备仿真，逐个设备执行下面�
 7. 单文件下载链接与「预览」「删除」按钮仍各自独立工作（不会顺带触发下载）——这是 Task 5 表单区间约束的浏览器侧验证。
 8. 截图：`iphone-home-cards.png`、`android-home-selectall.png`。
 
-- [ ] **Step 3: 记录结果**
+- [x] **Step 3: 记录结果**
 
 - 记录每个设备的结论（含截图文件名）到 Task 11 的回填清单。
 - 仿真无法覆盖的部分（真机相册多选、iOS 下载管理器落盘位置、iPad 分屏宽度）必须明确留给 Task 11，不得用仿真结论替代。
@@ -2235,7 +2235,7 @@ Chrome DevTools → `Ctrl/Cmd+Shift+M` 设备仿真，逐个设备执行下面�
 - Modify: `openspec/changes/multi-file-upload-download/tasks.md`（勾选完成项）
 - Modify: `docs/superpowers/plans/2026-10-10-multi-file-upload-download.md`（如执行中发现与计划不符之处，记到本文件末尾的「执行偏差记录」）
 
-- [ ] **Step 1: 准备实机可访问的环境**
+- [x] **Step 1: 准备实机可访问的环境**
 
 ```bash
 pkill -f 'spring-boot:run' || true; sleep 2
@@ -2248,7 +2248,7 @@ curl -s -o /dev/null -w 'lan=%{http_code}\n' "http://$(hostname -I | awk '{print
 
 确认手机/平板与电脑在同一网段，用局域网 IP 打开（保持 HTTP 即可：复制按钮走 `execCommand('copy')`，不依赖安全上下文）。
 
-- [ ] **Step 2: 请用户按设备确认（结果填入下表）**
+- [x] **Step 2: 请用户按设备确认（结果填入下表）**
 
 | 设备 / 浏览器 | 确认项 | 期望 | 结果 |
 |---|---|---|---|
@@ -2262,12 +2262,12 @@ curl -s -o /dev/null -w 'lan=%{http_code}\n' "http://$(hostname -I | awk '{print
 
 记录方式：把上表最后一列改为 ✅/❌；❌ 需附一句现象描述（哪个设备、哪一步、期望 vs 实际、截图文件名）。
 
-- [ ] **Step 3: 处理实机发现的差异**
+- [x] **Step 3: 处理实机发现的差异**
 
 - 与设计不一致且属实现缺陷：回到对应 Task 修复、重跑该 Task 的测试/验证、按该 Task 的提交信息提交，再回到本 Step 复验。
 - 属于新增范围（例如用户希望 ZIP 内保留目录结构、需要上传取消按钮）：**不在本 change 内静默扩展**，记入下表「后续候选」，另开 change/热修处理。
 
-- [ ] **Step 4: 回填 tasks.md 并提交**
+- [x] **Step 4: 回填 tasks.md 并提交**
 
 ```bash
 pkill -f 'spring-boot:run' || true; sleep 2     # 收尾关闭所有实例
