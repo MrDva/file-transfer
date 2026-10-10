@@ -213,6 +213,7 @@ public ResponseEntity<?> downloadZip(@RequestParam(value = "ids", required = fal
 要点：
 
 - **校验前置**：`StreamingResponseBody` 一旦开始写就无法再改状态码，因此全部校验在构造 `ResponseEntity` 之前完成（与上游 `design.md` D4 的“先校验后写流”一致）。
+- **build 阶段修正（2026-10-10）**：返回类型由上方草图的 `ResponseEntity<?>` 改为 `ResponseEntity<StreamingResponseBody>`，校验失败改为抛 `BatchDownloadException` 并由同控制器的 `@ExceptionHandler` 复用 `errorResponse(...)` 生成双路径响应。原因：Spring MVC 的 `StreamingResponseBodyReturnValueHandler.supportsReturnType` 只在泛型可解析为 `StreamingResponseBody` 时启用异步写流，`ResponseEntity<?>` 会退化为消息转换器路径（`asyncStarted` 恒为 false）。另：`@ExceptionHandler` 方法的参数解析器集合不含 `@RequestHeader`，handler 改从 `HttpServletRequest` 读取 `Accept`；HTML 分支 Content-Type 显式声明 `charset=UTF-8`，否则中文按 ISO-8859-1 写出会乱码。细节见计划「执行偏差记录」。
 - `List<String> ids` + `required = false`：原生表单的重复参数天然绑定为列表；缺参时为 `null`。
 - 去重属于**请求形状**、在控制器完成；存在性与可见性属于**业务语义**、在服务层完成，职责不混。
 - 写流阶段的 `IOException` 由 `StreamingResponseBody` 传播（客户端得到中断的下载），此时响应头已提交、无法回退状态码——列为残余风险（§7）。
